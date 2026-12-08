@@ -5,6 +5,7 @@ export type UserRole =
   | 'RDO'
   | 'MRO'
   | 'FIELD_OFFICER'
+  | 'DEMO_VRO'
   | 'PUBLIC_USER'
   // Legacy roles for backward compatibility
   | 'DISTRICT_COLLECTOR'
@@ -66,6 +67,13 @@ export const SYSTEM_ROLES: Partial<Record<UserRole, RoleDefinition>> = {
     description: 'Village-level field verification and data entry.',
     jurisdictionLevel: 'VILLAGE',
     defaultPermissions: ['record.view', 'record.create', 'record.edit', 'record.submit', 'record.field_verify'],
+  },
+  DEMO_VRO: {
+    id: 'DEMO_VRO',
+    name: 'Demo VRO User',
+    description: 'Isolated demonstration account restricted strictly to the VRO workflow with temporary session storage.',
+    jurisdictionLevel: 'VILLAGE',
+    defaultPermissions: [],
   },
   PUBLIC_USER: {
     id: 'PUBLIC_USER',

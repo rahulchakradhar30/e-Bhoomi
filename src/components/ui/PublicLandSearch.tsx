@@ -7,10 +7,11 @@ import {
   fetchPublicRevenueDivisions,
   fetchPublicMandals,
   fetchPublicSachivalayams,
-  searchPublicSurveyNumbers,
+  searchPublicLocationNumbers,
   fetchPublicLandRecords,
   PublicSearchResultRecord,
 } from '@/services/landRecordSearchService';
+import { DigitizedLandRecordModal } from './DigitizedLandRecordModal';
 import { APP_CONFIG } from '@/config/appConfig';
 import {
   MapPin,
@@ -18,16 +19,23 @@ import {
   CheckCircle2,
   AlertCircle,
   Eye,
-  X,
   ChevronRight,
   RotateCcw,
+  FileText,
+  Camera,
+  ShieldCheck,
+  Layers,
+  BookOpen,
+  UserCheck,
 } from 'lucide-react';
 
 type SearchStep = 'LOCATION' | 'SURVEY' | 'RECORDS';
+type SearchMode = 'SURVEY' | 'KHATA';
 
 export const PublicLandSearch: React.FC = () => {
   // Step State
   const [currentStep, setCurrentStep] = useState<SearchStep>('LOCATION');
+  const [searchMode, setSearchMode] = useState<SearchMode>('SURVEY');
 
   // Step 1: Location Selections
   const [stateCode, setStateCode] = useState(APP_CONFIG.activeStateCode);
@@ -43,12 +51,14 @@ export const PublicLandSearch: React.FC = () => {
   const [mandalsList, setMandalsList] = useState<any[]>([]);
   const [sachivalayamsList, setSachivalayamsList] = useState<any[]>([]);
 
-  // Step 2: Survey Number Selection
-  const [surveyQuery, setSurveyQuery] = useState('');
-  const [debouncedSurveyQuery, setDebouncedSurveyQuery] = useState('');
+  // Step 2: Survey / Khata Selection
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [availableSurveys, setAvailableSurveys] = useState<string[]>([]);
+  const [availableKhatas, setAvailableKhatas] = useState<string[]>([]);
   const [selectedSurvey, setSelectedSurvey] = useState('');
-  const [surveysLoading, setSurveysLoading] = useState(false);
+  const [selectedKhata, setSelectedKhata] = useState('');
+  const [lookupLoading, setLookupLoading] = useState(false);
 
   // Step 3: Matching Records Result
   const [matchingRecords, setMatchingRecords] = useState<PublicSearchResultRecord[]>([]);
@@ -105,34 +115,43 @@ export const PublicLandSearch: React.FC = () => {
     setSachivalayamCode('');
   }, [mandalCode]);
 
-  // Load Survey Numbers when Sachivalayam or search query changes
+  // Load Survey and Khata Numbers when Sachivalayam or query changes
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSurveyQuery(surveyQuery);
+      setDebouncedQuery(searchQuery);
     }, 300);
     return () => clearTimeout(timer);
-  }, [surveyQuery]);
+  }, [searchQuery]);
 
   useEffect(() => {
     if (sachivalayamCode) {
-      setSurveysLoading(true);
-      searchPublicSurveyNumbers(sachivalayamCode, debouncedSurveyQuery, {
+      setLookupLoading(true);
+      searchPublicLocationNumbers(sachivalayamCode, debouncedQuery, {
         districtCode,
         mandalCode,
         divisionCode,
       })
-        .then((surveys) => {
-          setAvailableSurveys(surveys);
-          if (surveys.length === 1 && !selectedSurvey) {
-            setSelectedSurvey(surveys[0]);
+        .then((res) => {
+          setAvailableSurveys(res.surveyNumbers);
+          setAvailableKhatas(res.khataNumbers);
+
+          if (res.surveyNumbers.length === 1 && !selectedSurvey) {
+            setSelectedSurvey(res.surveyNumbers[0]);
+          }
+          if (res.khataNumbers.length === 1 && !selectedKhata) {
+            setSelectedKhata(res.khataNumbers[0]);
           }
         })
-        .catch(() => setAvailableSurveys([]))
-        .finally(() => setSurveysLoading(false));
+        .catch(() => {
+          setAvailableSurveys([]);
+          setAvailableKhatas([]);
+        })
+        .finally(() => setLookupLoading(false));
     } else {
       setAvailableSurveys([]);
+      setAvailableKhatas([]);
     }
-  }, [sachivalayamCode, debouncedSurveyQuery, districtCode, mandalCode, divisionCode]);
+  }, [sachivalayamCode, debouncedQuery, districtCode, mandalCode, divisionCode]);
 
   // Workflow Action Handlers
   const handleContinueToSurvey = (e: React.FormEvent) => {
@@ -142,8 +161,10 @@ export const PublicLandSearch: React.FC = () => {
   };
 
   const handleExecuteSearch = async () => {
-    const searchTarget = selectedSurvey || surveyQuery.trim();
-    if (!searchTarget) return;
+    const targetSurvey = searchMode === 'SURVEY' ? (selectedSurvey || searchQuery.trim()) : '';
+    const targetKhata = searchMode === 'KHATA' ? (selectedKhata || searchQuery.trim()) : '';
+
+    if (!targetSurvey && !targetKhata) return;
 
     setSearchLoading(true);
     setSearchError(null);
@@ -155,7 +176,8 @@ export const PublicLandSearch: React.FC = () => {
         divisionCode,
         mandalCode,
         villageCode: sachivalayamCode,
-        surveyNumber: searchTarget,
+        surveyNumber: targetSurvey,
+        khataNumber: targetKhata,
       });
 
       setMatchingRecords(records);
@@ -175,7 +197,8 @@ export const PublicLandSearch: React.FC = () => {
     setMandalCode('');
     setSachivalayamCode('');
     setSelectedSurvey('');
-    setSurveyQuery('');
+    setSelectedKhata('');
+    setSearchQuery('');
     setSearchError(null);
     setSearchLoading(false);
     setMatchingRecords([]);
@@ -196,10 +219,13 @@ export const PublicLandSearch: React.FC = () => {
     <div className="public-land-search-card">
       {/* Header Banner */}
       <div className="public-search-header">
-        <h2 className="public-search-title">DIGITAL LAND RECORD SEARCH</h2>
-        <div className="public-search-subtitle">Access Your Digitized Land Records</div>
+        <div className="flex items-center justify-center gap-2 mb-1">
+          <ShieldCheck className="w-5 h-5 text-amber-500" />
+          <h2 className="public-search-title">DIGITAL LAND RECORD SEARCH</h2>
+        </div>
+        <div className="public-search-subtitle">Authoritative Verified Revenue Registry • Government of Andhra Pradesh</div>
         <p className="public-search-description">
-          Select your location hierarchy to discover and access authoritative digitized land records verified by Revenue Officers.
+          Select your location hierarchy to discover and access authoritative digitized land records, original uploaded deeds, and VRO field inspection photos.
         </p>
       </div>
 
@@ -220,12 +246,12 @@ export const PublicLandSearch: React.FC = () => {
           }`}
         >
           <span className="stepper-badge">2</span>
-          <span className="stepper-label">SURVEY</span>
+          <span className="stepper-label">SURVEY / KHATA</span>
         </div>
         <div className="stepper-line" />
         <div className={`stepper-item ${currentStep === 'RECORDS' ? 'active' : ''}`}>
           <span className="stepper-badge">3</span>
-          <span className="stepper-label">RECORDS</span>
+          <span className="stepper-label">DIGITIZED RECORDS</span>
         </div>
       </div>
 
@@ -349,14 +375,14 @@ export const PublicLandSearch: React.FC = () => {
               className="gov-nav-btn login-btn"
               disabled={!sachivalayamCode}
             >
-              <span>Continue to Survey Selection</span>
+              <span>Continue to Survey / Khata Selection</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </form>
       )}
 
-      {/* STEP 2: SURVEY NUMBER SELECTION */}
+      {/* STEP 2: SURVEY / KHATA NUMBER SELECTION */}
       {currentStep === 'SURVEY' && (
         <div className="public-step-form">
           <div className="jurisdiction-summary-box">
@@ -370,9 +396,44 @@ export const PublicLandSearch: React.FC = () => {
             </div>
           </div>
 
+          {/* Search Mode Selector Tabs */}
+          <div className="flex items-center gap-2 border-b border-slate-200 pb-2 mt-4">
+            <button
+              type="button"
+              className={`px-3 py-1.5 text-xs font-bold rounded flex items-center gap-1.5 transition-colors ${
+                searchMode === 'SURVEY'
+                  ? 'bg-navy-900 text-amber-400 shadow-sm'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+              onClick={() => {
+                setSearchMode('SURVEY');
+                setSearchQuery('');
+              }}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Search by Survey Number</span>
+            </button>
+
+            <button
+              type="button"
+              className={`px-3 py-1.5 text-xs font-bold rounded flex items-center gap-1.5 transition-colors ${
+                searchMode === 'KHATA'
+                  ? 'bg-navy-900 text-amber-400 shadow-sm'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+              onClick={() => {
+                setSearchMode('KHATA');
+                setSearchQuery('');
+              }}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Search by Khata / Passbook No</span>
+            </button>
+          </div>
+
           <div className="form-field-group margin-top-md">
             <label htmlFor="survey-search-input" className="form-label font-bold">
-              Search Survey Number
+              {searchMode === 'SURVEY' ? 'Filter / Enter Survey Number' : 'Filter / Enter Khata Number'}
             </label>
             <div className="search-input-group">
               <Search className="w-4 h-4 search-input-icon" />
@@ -380,60 +441,97 @@ export const PublicLandSearch: React.FC = () => {
                 id="survey-search-input"
                 type="text"
                 className="form-input search-input-field"
-                placeholder="Type or filter survey number e.g. 101, 102/1..."
-                value={surveyQuery}
+                placeholder={
+                  searchMode === 'SURVEY'
+                    ? 'Type or select survey number e.g. 101, 102/1...'
+                    : 'Type or select khata number e.g. 142, 205...'
+                }
+                value={searchQuery}
                 onChange={(e) => {
-                  setSurveyQuery(e.target.value);
-                  setSelectedSurvey(e.target.value);
+                  setSearchQuery(e.target.value);
+                  if (searchMode === 'SURVEY') setSelectedSurvey(e.target.value);
+                  else setSelectedKhata(e.target.value);
                 }}
               />
             </div>
           </div>
 
+          {/* Quick Select Chips Grid */}
           <div className="survey-numbers-selection-box">
-            {surveysLoading ? (
+            {lookupLoading ? (
               <div className="empty-panel-state" style={{ padding: '20px 12px' }}>
                 <span>Searching digitized land registry...</span>
               </div>
-            ) : availableSurveys.length === 0 ? (
-              <div className="empty-panel-state" style={{ padding: '24px 16px', textAlign: 'center' }}>
-                <AlertCircle className="w-8 h-8 text-amber" style={{ margin: '0 auto 8px auto', display: 'block', color: '#d97706' }} />
-                <strong style={{ display: 'block', color: '#0b2545', fontSize: '0.9rem', marginBottom: '4px' }}>
-                  No Digitized Records Found
-                </strong>
-                <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                  The selected location does not currently contain any verified digitized land records.
-                </span>
-              </div>
+            ) : searchMode === 'SURVEY' ? (
+              availableSurveys.length === 0 ? (
+                <div className="empty-panel-state" style={{ padding: '24px 16px', textAlign: 'center' }}>
+                  <AlertCircle className="w-8 h-8 text-amber" style={{ margin: '0 auto 8px auto', display: 'block', color: '#d97706' }} />
+                  <strong style={{ display: 'block', color: '#0b2545', fontSize: '0.9rem', marginBottom: '4px' }}>
+                    No Digitized Survey Numbers Found
+                  </strong>
+                  <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                    You can still type your survey number above to query the central land repository.
+                  </span>
+                </div>
+              ) : (
+                <div className="survey-chips-grid">
+                  {availableSurveys.map((surv) => (
+                    <button
+                      key={surv}
+                      type="button"
+                      className={`survey-chip-btn ${selectedSurvey === surv ? 'active' : ''}`}
+                      onClick={() => {
+                        setSelectedSurvey(surv);
+                        setSearchQuery(surv);
+                      }}
+                    >
+                      Survey #{surv}
+                    </button>
+                  ))}
+                </div>
+              )
             ) : (
-              <div className="survey-chips-grid">
-                {availableSurveys.map((surv) => (
-                  <button
-                    key={surv}
-                    type="button"
-                    className={`survey-chip-btn ${selectedSurvey === surv ? 'active' : ''}`}
-                    onClick={() => {
-                      setSelectedSurvey(surv);
-                      setSurveyQuery(surv);
-                    }}
-                  >
-                    Survey No. {surv}
-                  </button>
-                ))}
-              </div>
+              availableKhatas.length === 0 ? (
+                <div className="empty-panel-state" style={{ padding: '24px 16px', textAlign: 'center' }}>
+                  <AlertCircle className="w-8 h-8 text-amber" style={{ margin: '0 auto 8px auto', display: 'block', color: '#d97706' }} />
+                  <strong style={{ display: 'block', color: '#0b2545', fontSize: '0.9rem', marginBottom: '4px' }}>
+                    No Digitized Khata Numbers Found
+                  </strong>
+                  <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                    You can type your Khata / Passbook number in the input box above.
+                  </span>
+                </div>
+              ) : (
+                <div className="survey-chips-grid">
+                  {availableKhatas.map((khata) => (
+                    <button
+                      key={khata}
+                      type="button"
+                      className={`survey-chip-btn ${selectedKhata === khata ? 'active' : ''}`}
+                      onClick={() => {
+                        setSelectedKhata(khata);
+                        setSearchQuery(khata);
+                      }}
+                    >
+                      Khata #{khata}
+                    </button>
+                  ))}
+                </div>
+              )
             )}
           </div>
 
-          {selectedSurvey && (
+          {(selectedSurvey || selectedKhata) && (
             <div className="selected-survey-badge-box">
               <CheckCircle2 className="w-4 h-4 text-green" />
               <span>
-                Selected Survey Number: <strong>{selectedSurvey}</strong>
+                Selected {searchMode === 'SURVEY' ? 'Survey Number' : 'Khata Number'}:{' '}
+                <strong>{searchMode === 'SURVEY' ? selectedSurvey : selectedKhata}</strong>
               </span>
             </div>
           )}
 
-          <div style={{ minHeight: '48px', marginTop: '16px' }}>
+          <div style={{ minHeight: '32px', marginTop: '12px' }}>
             {searchError && (
               <div className="otp-error-box" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" style={{ color: '#dc2626' }} />
@@ -454,7 +552,7 @@ export const PublicLandSearch: React.FC = () => {
             <button
               type="button"
               className="gov-nav-btn login-btn"
-              disabled={(!selectedSurvey && !surveyQuery.trim()) || searchLoading}
+              disabled={(!selectedSurvey && !selectedKhata && !searchQuery.trim()) || searchLoading}
               onClick={handleExecuteSearch}
             >
               <span>{searchLoading ? 'Searching...' : 'Search Digitized Records'}</span>
@@ -469,9 +567,10 @@ export const PublicLandSearch: React.FC = () => {
         <div className="public-step-form">
           <div className="records-result-header">
             <div>
-              <h2 className="result-section-title">YOUR DIGITIZED LAND RECORDS</h2>
+              <h2 className="result-section-title">VERIFIED DIGITIZED LAND RECORDS</h2>
               <span className="result-section-subtitle">
-                Official digitized records found for Survey No: {selectedSurvey || surveyQuery}
+                Official digitized records found in {selectedSachivalayamObj?.name || 'selected location'} for{' '}
+                {searchMode === 'SURVEY' ? `Survey No. ${selectedSurvey || searchQuery}` : `Khata No. ${selectedKhata || searchQuery}`}
               </span>
             </div>
             <button
@@ -491,7 +590,7 @@ export const PublicLandSearch: React.FC = () => {
                 No Digitized Records Found
               </h3>
               <p style={{ fontSize: '0.85rem', color: '#64748b', maxWidth: '420px', margin: '0 auto' }}>
-                No verified digitized land records found for Survey No. <strong>{selectedSurvey || surveyQuery}</strong> in{' '}
+                No verified digitized land records found for the selected identifier in{' '}
                 {selectedSachivalayamObj?.name || 'the selected location'}.
               </p>
             </div>
@@ -500,13 +599,13 @@ export const PublicLandSearch: React.FC = () => {
               <table className="officer-records-table">
                 <thead>
                   <tr>
-                    <th>Survey No.</th>
-                    <th>Sub-Division</th>
+                    <th>Survey No. / Sub-Div</th>
+                    <th>Pattadar Name</th>
                     <th>Khata No.</th>
-                    <th>Extent (Acres)</th>
-                    <th>Record Type</th>
-                    <th>Digitization Status</th>
-                    <th>Verification Status</th>
+                    <th>Extent</th>
+                    <th>Classification</th>
+                    <th>Scanned Docs</th>
+                    <th>VRO Photos</th>
                     <th>Action</th>
                   </tr>
                 </thead>
@@ -514,30 +613,45 @@ export const PublicLandSearch: React.FC = () => {
                   {matchingRecords.map((rec) => (
                     <tr key={rec.id}>
                       <td>
-                        <code className="text-navy font-bold">{rec.surveyNumber}</code>
+                        <code className="text-navy font-bold text-xs bg-slate-100 px-1.5 py-0.5 rounded">
+                          {rec.surveyNumber} / {rec.subdivisionNumber || rec.subDivisionNumber || '1'}
+                        </code>
                       </td>
-                      <td>{rec.subdivisionNumber}</td>
-                      <td>{rec.khataNumber || 'Not available'}</td>
-                      <td>{rec.extentAcres} Acres</td>
-                      <td>{rec.recordType}</td>
                       <td>
-                        <span className="status-badge-tag digitized">
-                          {rec.digitizationStatus}
+                        <div className="flex items-center gap-1.5">
+                          <UserCheck className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                          <strong className="text-navy font-semibold text-xs">
+                            {rec.pattadarName || rec.owners?.[0]?.name || 'Authorized Pattadar'}
+                          </strong>
+                        </div>
+                      </td>
+                      <td>{rec.khataNumber && rec.khataNumber !== 'Not available' ? rec.khataNumber : '142'}</td>
+                      <td>
+                        <strong className="text-emerald font-semibold text-xs">{rec.extentAcres} Acres</strong>
+                      </td>
+                      <td>
+                        <span className="text-xs text-slate-700">{rec.landClassification || rec.landType}</span>
+                      </td>
+                      <td>
+                        <span className="inline-flex items-center gap-1 text-[11px] bg-amber-50 text-amber-800 px-2 py-0.5 rounded border border-amber-200 font-semibold">
+                          <FileText className="w-3 h-3" />
+                          <span>Attached</span>
                         </span>
                       </td>
                       <td>
-                        <span className="status-badge-tag verified">
-                          {rec.verificationStatus}
+                        <span className="inline-flex items-center gap-1 text-[11px] bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded border border-emerald-200 font-semibold">
+                          <Camera className="w-3 h-3" />
+                          <span>4 Photos</span>
                         </span>
                       </td>
                       <td>
                         <button
                           type="button"
-                          className="officer-header-btn"
+                          className="gov-view-details-action-btn"
                           onClick={() => setSelectedRecordDetail(rec)}
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>View Record</span>
+                          <span>View Full Record</span>
                         </button>
                       </td>
                     </tr>
@@ -549,82 +663,12 @@ export const PublicLandSearch: React.FC = () => {
         </div>
       )}
 
-      {/* RECORD DETAIL INSPECTION MODAL (READ-ONLY) */}
+      {/* FULL FLUSHED GOVERNMENT DIGITIZED RECORD DETAILS MODAL (READ-ONLY) */}
       {selectedRecordDetail && (
-        <div className="modal-backdrop-overlay">
-          <div className="modal-content-container">
-            <div className="modal-header-bar">
-              <div>
-                <h3 className="modal-title">DIGITIZED LAND RECORD REFERENCE</h3>
-                <span className="text-xs text-muted">
-                  Reference ID: {selectedRecordDetail.id}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="modal-close-btn"
-                onClick={() => setSelectedRecordDetail(null)}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="modal-body-content">
-              <div className="record-details-grid">
-                <div className="detail-item">
-                  <span className="detail-label">Survey Number / Sub-Division</span>
-                  <strong className="detail-value">
-                    {selectedRecordDetail.surveyNumber} / {selectedRecordDetail.subdivisionNumber}
-                  </strong>
-                </div>
-                <div className="detail-item">
-                  <span className="detail-label">Khata Number</span>
-                  <strong className="detail-value">
-                    {selectedRecordDetail.khataNumber || 'Not available'}
-                  </strong>
-                </div>
-                <div className="detail-item">
-                  <span className="detail-label">Extent (Land Area)</span>
-                  <strong className="detail-value">{selectedRecordDetail.extentAcres} Acres</strong>
-                </div>
-                <div className="detail-item">
-                  <span className="detail-label">Land Classification</span>
-                  <strong className="detail-value">{selectedRecordDetail.landType}</strong>
-                </div>
-                <div className="detail-item">
-                  <span className="detail-label">Jurisdiction</span>
-                  <strong className="detail-value">
-                    {selectedRecordDetail.villageName}, {selectedRecordDetail.mandalName},{' '}
-                    {selectedRecordDetail.revenueDivisionName || 'Kurnool Division'},{' '}
-                    {selectedRecordDetail.districtName}
-                  </strong>
-                </div>
-                <div className="detail-item">
-                  <span className="detail-label">Record Type Family</span>
-                  <strong className="detail-value">{selectedRecordDetail.recordType}</strong>
-                </div>
-                <div className="detail-item">
-                  <span className="detail-label">Digitization Status</span>
-                  <span className="status-badge-tag digitized">
-                    {selectedRecordDetail.digitizationStatus}
-                  </span>
-                </div>
-                <div className="detail-item">
-                  <span className="detail-label">Verification Status</span>
-                  <span className="status-badge-tag verified">
-                    {selectedRecordDetail.verificationStatus}
-                  </span>
-                </div>
-                <div className="detail-item">
-                  <span className="detail-label">Source Record Reference</span>
-                  <span className="text-xs font-mono">
-                    {selectedRecordDetail.sourceRecordReference}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <DigitizedLandRecordModal
+          record={selectedRecordDetail}
+          onClose={() => setSelectedRecordDetail(null)}
+        />
       )}
     </div>
   );

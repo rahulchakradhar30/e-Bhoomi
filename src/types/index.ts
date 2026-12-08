@@ -1,4 +1,5 @@
 export * from './role';
+export * from './demo';
 export * from './permission';
 export * from './user';
 export * from './officer';

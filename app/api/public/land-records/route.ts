@@ -13,201 +13,309 @@ export async function GET(request: NextRequest) {
     const sachivalayamId = searchParams.get('sachivalayamId') || searchParams.get('sachivalayamCode');
     const locId = sachivalayamId || villageId;
     const surveyNumber = searchParams.get('surveyNumber');
-    const isSurveysLookup = searchParams.get('type') === 'surveys' || searchParams.get('surveys') === 'true';
+    const khataNumber = searchParams.get('khataNumber');
+    const lookupType = searchParams.get('type');
+    const isLookup = lookupType === 'surveys' || lookupType === 'lookup' || searchParams.get('surveys') === 'true';
 
-    if (!districtId || !mandalId || (!villageId && !sachivalayamId)) {
-      return NextResponse.json(
-        {
-          success: false,
-          code: 'validation/missing-parameters',
-          message: 'Location parameters required: districtId, mandalId, villageId / sachivalayamId.'
-        },
-        { status: 400 }
-      );
-    }
+    const checkLocationMatch = (data: any) => {
+      const matchMandal =
+        !mandalId ||
+        data.mandalOrTalukId === mandalId ||
+        data.mandalCode === mandalId ||
+        data.mandalId === mandalId ||
+        (data.mandalName && typeof mandalId === 'string' && data.mandalName.toLowerCase().includes(mandalId.toLowerCase())) ||
+        (data.extractedData?.mandalName?.value && typeof mandalId === 'string' && data.extractedData.mandalName.value.toLowerCase().includes(mandalId.toLowerCase()));
 
-    // 1. Survey Numbers Lookup for Location
-    if (isSurveysLookup) {
+      if (!matchMandal) return false;
+
+      if (!villageId && !sachivalayamId && !locId) return true;
+
+      const matchVillage =
+        (villageId && (
+          data.villageId === villageId ||
+          data.villageCode === villageId ||
+          data.sachivalayamId === villageId ||
+          data.sachivalayamCode === villageId ||
+          (data.villageName && data.villageName.toLowerCase() === villageId.toLowerCase()) ||
+          (data.extractedData?.villageName?.value && data.extractedData.villageName.value.toLowerCase() === villageId.toLowerCase())
+        )) ||
+        (sachivalayamId && (
+          data.sachivalayamId === sachivalayamId ||
+          data.sachivalayamCode === sachivalayamId ||
+          data.villageId === sachivalayamId ||
+          data.villageCode === sachivalayamId ||
+          (data.sachivalayamName && data.sachivalayamName.toLowerCase() === sachivalayamId.toLowerCase()) ||
+          (data.extractedData?.sachivalayamName?.value && data.extractedData.sachivalayamName.value.toLowerCase() === sachivalayamId.toLowerCase())
+        )) ||
+        (locId && (
+          data.villageId === locId ||
+          data.villageCode === locId ||
+          data.sachivalayamId === locId ||
+          data.sachivalayamCode === locId ||
+          (data.villageName && data.villageName.toLowerCase() === locId.toLowerCase()) ||
+          (data.sachivalayamName && data.sachivalayamName.toLowerCase() === locId.toLowerCase())
+        ));
+
+      return !!matchVillage;
+    };
+
+    // 1. Survey & Khata Numbers Lookup for Location
+    if (isLookup) {
       try {
-        let queryRef = adminDb
-          .collection('landRecords')
-          .where('districtId', '==', districtId)
-          .where('mandalOrTalukId', '==', mandalId);
-
-        const snap = await queryRef.get();
         const surveySet = new Set<string>();
+        const khataSet = new Set<string>();
 
+        // Query landRecords
+        const snap = await adminDb.collection('landRecords').get();
         snap.docs.forEach((doc) => {
           const data = doc.data();
-          const matchesLocation =
-            (villageId && data.villageId === villageId) ||
-            (sachivalayamId && (data.sachivalayamId === sachivalayamId || data.sachivalayamCode === sachivalayamId)) ||
-            (locId && (data.villageId === locId || data.sachivalayamId === locId));
-
-          const vStatus = data.verificationStatus;
-          if (
-            matchesLocation &&
-            (!vStatus || ['VERIFIED', 'FIELD_VERIFIED', 'MRO_APPROVED'].includes(vStatus)) &&
-            data.surveyNumber
-          ) {
-            surveySet.add(data.surveyNumber);
+          if (checkLocationMatch(data)) {
+            const vStatus = data.verificationStatus;
+            if (!vStatus || ['VERIFIED', 'FIELD_VERIFIED', 'MRO_APPROVED'].includes(vStatus)) {
+              if (data.surveyNumber) surveySet.add(data.surveyNumber);
+              if (data.khataNumber && data.khataNumber !== 'Not available') khataSet.add(data.khataNumber);
+            }
           }
         });
 
-        // Also check digitizationCases in case of pending or synced cases
-        if (surveySet.size === 0) {
-          const caseSnap = await adminDb
-            .collection('digitizationCases')
-            .where('districtCode', '==', districtId)
-            .where('mandalCode', '==', mandalId)
-            .get();
-
-          caseSnap.docs.forEach((doc) => {
-            const data = doc.data();
-            const matchesLocation =
-              (villageId && data.villageCode === villageId) ||
-              (sachivalayamId && data.sachivalayamCode === sachivalayamId) ||
-              (locId && (data.villageCode === locId || data.sachivalayamCode === locId));
-
+        // Also query digitizationCases
+        const caseSnap = await adminDb.collection('digitizationCases').get();
+        caseSnap.docs.forEach((doc) => {
+          const data = doc.data();
+          if (checkLocationMatch(data)) {
             const wStatus = data.workflowStatus;
-            const surv = data.extractedData?.surveyNumber?.value;
-            if (matchesLocation && ['DIGITIZED', 'APPROVED', 'VERIFIED'].includes(wStatus) && surv) {
-              surveySet.add(surv);
+            const ext = data.extractedData;
+            const surv = ext?.surveyNumber?.value;
+            const khata = ext?.khataNumber?.value;
+
+            if (['DIGITIZED', 'APPROVED', 'VERIFIED', 'FINAL_SUBMITTED', 'PENDING_HIGHER_REVIEW', 'COMPLETED'].includes(wStatus)) {
+              if (surv) surveySet.add(surv);
+              if (khata && khata !== 'Not available') khataSet.add(khata);
             }
-          });
-        }
+          }
+        });
 
         const surveyNumbers = Array.from(surveySet).sort((a, b) =>
+          a.localeCompare(b, undefined, { numeric: true })
+        );
+        const khataNumbers = Array.from(khataSet).sort((a, b) =>
           a.localeCompare(b, undefined, { numeric: true })
         );
 
         return NextResponse.json({
           success: true,
           surveyNumbers,
+          khataNumbers,
           count: surveyNumbers.length,
         });
       } catch (err) {
-        console.error('Error fetching survey numbers from Firestore Admin:', err);
+        console.error('Error fetching survey/khata numbers from Firestore Admin:', err);
         return NextResponse.json({
           success: true,
           surveyNumbers: [],
+          khataNumbers: [],
           count: 0,
         });
       }
     }
 
-    // 2. Full Land Record Search for Specific Location & Survey
-    let queryRef = adminDb
-      .collection('landRecords')
-      .where('districtId', '==', districtId)
-      .where('mandalOrTalukId', '==', mandalId);
+    // 2. Full Land Record Search for Specific Location & Survey / Khata
+    const [querySnap, caseSnap] = await Promise.all([
+      adminDb.collection('landRecords').get(),
+      adminDb.collection('digitizationCases').get(),
+    ]);
 
-    if (surveyNumber) {
-      queryRef = queryRef.where('surveyNumber', '==', surveyNumber);
-    }
+    // Build map of digitization cases for enriching land records with upload docs, field inspection photos, etc.
+    const casesBySurvey = new Map<string, any>();
+    const casesById = new Map<string, any>();
 
-    const querySnap = await queryRef.get();
+    caseSnap.docs.forEach((doc) => {
+      const data = doc.data();
+      const surv = data.extractedData?.surveyNumber?.value;
+      if (surv) casesBySurvey.set(surv, data);
+      casesById.set(doc.id, data);
+      if (data.caseId) casesById.set(data.caseId, data);
+    });
 
     let matchingDocs = querySnap.docs.filter((doc) => {
       const data = doc.data();
-      const matchesLocation =
-        (villageId && data.villageId === villageId) ||
-        (sachivalayamId && (data.sachivalayamId === sachivalayamId || data.sachivalayamCode === sachivalayamId)) ||
-        (locId && (data.villageId === locId || data.sachivalayamId === locId));
+      if (!checkLocationMatch(data)) return false;
 
       const vStatus = data.verificationStatus;
-      return matchesLocation && (!vStatus || ['VERIFIED', 'FIELD_VERIFIED', 'MRO_APPROVED'].includes(vStatus));
+      const matchSurvey = !surveyNumber || data.surveyNumber === surveyNumber;
+      const matchKhata = !khataNumber || data.khataNumber === khataNumber;
+      return (!vStatus || ['VERIFIED', 'FIELD_VERIFIED', 'MRO_APPROVED'].includes(vStatus)) && matchSurvey && matchKhata;
     });
 
-    // If landRecords collection had no match, check finalized digitizationCases
     let publicRecords: any[] = [];
 
     if (matchingDocs.length > 0) {
       publicRecords = matchingDocs.map((doc) => {
         const data = doc.data();
+        const relatedCase =
+          casesById.get(data.caseId) ||
+          casesById.get(doc.id.replace('REC-AP-KUR-', '')) ||
+          casesBySurvey.get(data.surveyNumber);
+
+        const primaryOwner = data.owners?.[0];
+        const pattadarName = primaryOwner?.name || relatedCase?.extractedData?.ownerName?.value || '';
+        const fatherName = primaryOwner?.fatherOrHusbandName || relatedCase?.extractedData?.fatherOrHusbandName?.value || '';
+        const rawExtent = data.extent ?? (relatedCase?.extractedData?.extentAcres?.value ? parseFloat(relatedCase.extractedData.extentAcres.value) : undefined);
+
         return {
           id: doc.id,
           recordId: doc.id,
-          stateId: data.stateId || '28',
-          districtId: data.districtId || '511',
-          revenueDivisionId: data.revenueDivisionId || '',
-          mandalOrTalukId: data.mandalOrTalukId || '',
-          villageId: data.villageId || '',
-          sachivalayamId: data.sachivalayamId || data.sachivalayamCode || '',
-          stateName: data.stateName || 'Andhra Pradesh',
-          districtName: data.districtName || 'Kurnool',
-          revenueDivisionName: data.revenueDivisionName || 'Kurnool Revenue Division',
-          mandalName: data.mandalName || '',
-          villageName: data.villageName || '',
-          sachivalayamName: data.sachivalayamName || '',
-          surveyNumber: data.surveyNumber || '',
-          subdivisionNumber: data.subDivisionNumber || data.subdivisionNumber || '1',
-          subDivisionNumber: data.subDivisionNumber || data.subdivisionNumber || '1',
-          khataNumber: data.khataNumber || 'Not available',
-          extent: data.extent || 0,
-          extentAcres: data.extent ? data.extent.toString() : '0.00',
-          landClassification: data.landClassification || data.landType || 'Agricultural Land (Patta)',
-          landType: data.landType || data.landClassification || 'Agricultural Land (Patta)',
-          recordType: data.recordType || 'ROR_1B',
-          status: data.status || 'ACTIVE',
-          digitizationStatus: data.digitizationStatus || 'Digitized',
-          verificationStatus: 'Verified',
-          lastApprovedVersion: data.currentVersionId || '2026-AP-REV-v1',
-          sourceRecordReference: `LGD-AP-${data.districtId || '511'}-${data.villageId || 'VIL'}-${data.surveyNumber || '101'}`
+          caseId: data.caseId || relatedCase?.caseId || doc.id,
+          stateId: data.stateId || relatedCase?.stateCode || '',
+          districtId: data.districtId || relatedCase?.districtCode || '',
+          revenueDivisionId: data.revenueDivisionId || relatedCase?.divisionCode || '',
+          mandalOrTalukId: data.mandalOrTalukId || relatedCase?.mandalCode || '',
+          villageId: data.villageId || relatedCase?.villageCode || '',
+          sachivalayamId: data.sachivalayamId || data.sachivalayamCode || relatedCase?.sachivalayamCode || '',
+          stateName: data.stateName || '',
+          districtName: data.districtName || relatedCase?.extractedData?.districtName?.value || '',
+          revenueDivisionName: data.revenueDivisionName || relatedCase?.extractedData?.revenueDivision?.value || '',
+          mandalName: data.mandalName || relatedCase?.extractedData?.mandalName?.value || '',
+          villageName: data.villageName || relatedCase?.extractedData?.villageName?.value || '',
+          sachivalayamName: data.sachivalayamName || relatedCase?.sachivalayamName || data.villageName || '',
+          surveyNumber: data.surveyNumber || relatedCase?.extractedData?.surveyNumber?.value || '',
+          subdivisionNumber: data.subDivisionNumber || data.subdivisionNumber || relatedCase?.extractedData?.subDivisionNumber?.value || '',
+          subDivisionNumber: data.subDivisionNumber || data.subdivisionNumber || relatedCase?.extractedData?.subDivisionNumber?.value || '',
+          khataNumber: data.khataNumber || relatedCase?.extractedData?.khataNumber?.value || '',
+          extent: rawExtent ?? 0,
+          extentAcres: rawExtent !== undefined && !Number.isNaN(rawExtent) ? rawExtent.toString() : (relatedCase?.extractedData?.extentAcres?.value || ''),
+          landClassification: data.landClassification || data.landType || relatedCase?.extractedData?.landClassification?.value || '',
+          landType: data.landType || data.landClassification || relatedCase?.extractedData?.landClassification?.value || '',
+          recordType: data.recordType || relatedCase?.documentType || '',
+          status: data.status || '',
+          digitizationStatus: data.digitizationStatus || '',
+          verificationStatus: data.verificationStatus || '',
+          lastApprovedVersion: data.currentVersionId || relatedCase?.currentVersionId || undefined,
+          sourceRecordReference: data.sourceRecordReference || relatedCase?.sourceDocumentId || undefined,
+          ulpin: data.ulpin || relatedCase?.ulpin || undefined,
+          createdAt: data.createdAt || relatedCase?.createdAt || undefined,
+          finalizedAt: data.updatedAt || relatedCase?.finalizedAt || undefined,
+          verifiedAt: data.verifiedAt || relatedCase?.fieldVerification?.verifiedAt || undefined,
+          verifiedByOfficerId: data.verifiedBy || relatedCase?.fieldVerification?.verifiedByOfficerId || relatedCase?.assignedOfficer || undefined,
+
+          // Enriched Pattadar & Ownership Data
+          pattadarName,
+          fatherOrHusbandName: fatherName,
+          owners: data.owners && data.owners.length > 0 ? data.owners : undefined,
+
+          // Four-Side Boundaries
+          boundaries: data.boundaries || (relatedCase?.extractedData?.boundaries ? {
+            north: relatedCase.extractedData.boundaries.north?.value,
+            south: relatedCase.extractedData.boundaries.south?.value,
+            east: relatedCase.extractedData.boundaries.east?.value,
+            west: relatedCase.extractedData.boundaries.west?.value,
+          } : undefined),
+
+          // Uploaded Source Document Record
+          documentUpload: relatedCase?.documentUpload || (data.documentReferences?.[0] ? {
+            originalFileName: `${data.recordType || 'Document'}_Survey_${data.surveyNumber || doc.id}`,
+            fileType: 'application/octet-stream',
+            fileSizeBytes: 0,
+            pageCount: 1,
+            storageReference: data.documentReferences[0],
+            uploadedAt: data.createdAt || '',
+            uploadedByOfficerId: data.verifiedBy || '',
+            documentUrl: data.documentReferences[0],
+          } : undefined),
+
+          // VRO Field Verification & Photos
+          fieldVerification: relatedCase?.fieldVerification || data.fieldVerification || undefined,
+
+          // Audit Timeline
+          auditTrail: relatedCase?.auditTrail || data.auditTrail || undefined,
+
+          kyc: relatedCase?.kyc || data.kyc || undefined,
+
+          extractedData: relatedCase?.extractedData,
+          initialConsent: relatedCase?.initialConsent,
+          finalConsent: relatedCase?.finalConsent,
         };
       });
     } else {
-      let caseQuery = adminDb
-        .collection('digitizationCases')
-        .where('districtCode', '==', districtId)
-        .where('mandalCode', '==', mandalId);
-
-      const caseSnap = await caseQuery.get();
+      // If landRecords collection had no match, check finalized digitizationCases
       publicRecords = caseSnap.docs
         .filter((doc) => {
           const data = doc.data();
-          const matchesLocation =
-            (villageId && data.villageCode === villageId) ||
-            (sachivalayamId && data.sachivalayamCode === sachivalayamId) ||
-            (locId && (data.villageCode === locId || data.sachivalayamCode === locId));
+          if (!checkLocationMatch(data)) return false;
 
           const wStatus = data.workflowStatus;
-          const surv = data.extractedData?.surveyNumber?.value;
+          const ext = data.extractedData;
+          const surv = ext?.surveyNumber?.value;
+          const khata = ext?.khataNumber?.value;
           const matchesSurvey = !surveyNumber || surv === surveyNumber;
-          return matchesLocation && ['DIGITIZED', 'APPROVED', 'VERIFIED'].includes(wStatus) && matchesSurvey;
+          const matchesKhata = !khataNumber || khata === khataNumber;
+          return ['DIGITIZED', 'APPROVED', 'VERIFIED', 'FINAL_SUBMITTED', 'PENDING_HIGHER_REVIEW', 'COMPLETED'].includes(wStatus) && matchesSurvey && matchesKhata;
         })
         .map((doc) => {
           const data = doc.data();
           const ext = data.extractedData;
+          const pattadarName = ext?.ownerName?.value || '';
+          const fatherName = ext?.fatherOrHusbandName?.value || '';
+          const rawExtent = ext?.extentAcres?.value ? parseFloat(ext.extentAcres.value) : undefined;
+
           return {
             id: doc.id,
             recordId: doc.id,
-            stateId: data.stateCode || '28',
-            districtId: data.districtCode || '511',
+            caseId: data.caseId || doc.id,
+            stateId: data.stateCode || '',
+            districtId: data.districtCode || '',
             revenueDivisionId: data.divisionCode || '',
             mandalOrTalukId: data.mandalCode || '',
             villageId: data.villageCode || '',
             sachivalayamId: data.sachivalayamCode || '',
-            stateName: 'Andhra Pradesh',
-            districtName: ext?.districtName?.value || 'Kurnool',
-            revenueDivisionName: ext?.revenueDivision?.value || 'Kurnool Revenue Division',
+            stateName: ext?.stateName?.value || '',
+            districtName: ext?.districtName?.value || '',
+            revenueDivisionName: ext?.revenueDivision?.value || '',
             mandalName: ext?.mandalName?.value || '',
             villageName: ext?.villageName?.value || '',
-            sachivalayamName: ext?.sachivalayamName?.value || '',
+            sachivalayamName: data.sachivalayamName || ext?.sachivalayamName?.value || ext?.villageName?.value || '',
             surveyNumber: ext?.surveyNumber?.value || '',
-            subdivisionNumber: ext?.subDivisionNumber?.value || '1',
-            subDivisionNumber: ext?.subDivisionNumber?.value || '1',
-            khataNumber: ext?.khataNumber?.value || 'Not available',
-            extent: parseFloat(ext?.extentAcres?.value || '0') || 0,
-            extentAcres: ext?.extentAcres?.value || '0.00',
-            landClassification: ext?.landClassification?.value || 'Agricultural Land (Patta)',
-            landType: ext?.landClassification?.value || 'Agricultural Land (Patta)',
-            recordType: data.documentType || 'ROR_1B',
-            status: 'ACTIVE',
-            digitizationStatus: 'Digitized',
-            verificationStatus: 'Verified',
-            lastApprovedVersion: `2026-AP-CASE-${doc.id.slice(-6)}`,
-            sourceRecordReference: `LGD-AP-${data.districtCode || '511'}-${data.villageCode || 'VIL'}-${ext?.surveyNumber?.value || '101'}`
+            subdivisionNumber: ext?.subDivisionNumber?.value || '',
+            subDivisionNumber: ext?.subDivisionNumber?.value || '',
+            khataNumber: ext?.khataNumber?.value || '',
+            extent: rawExtent && !Number.isNaN(rawExtent) ? rawExtent : 0,
+            extentAcres: ext?.extentAcres?.value || '',
+            landClassification: ext?.landClassification?.value || '',
+            landType: ext?.landClassification?.value || '',
+            recordType: data.documentType || '',
+            status: data.status || '',
+            digitizationStatus: data.workflowStatus || '',
+            verificationStatus: data.fieldVerification?.status || data.workflowStatus || '',
+            lastApprovedVersion: data.currentVersionId || undefined,
+            sourceRecordReference: data.sourceDocumentId || undefined,
+            ulpin: data.ulpin || undefined,
+            createdAt: data.createdAt || undefined,
+            finalizedAt: data.finalizedAt || data.updatedAt || undefined,
+            verifiedAt: data.fieldVerification?.verifiedAt || undefined,
+            verifiedByOfficerId: data.fieldVerification?.verifiedByOfficerId || data.assignedOfficer || data.createdBy || undefined,
+
+            pattadarName,
+            fatherOrHusbandName: fatherName,
+            owners: data.owners && data.owners.length > 0 ? data.owners : undefined,
+
+            boundaries: ext?.boundaries ? {
+              north: ext.boundaries.north?.value,
+              south: ext.boundaries.south?.value,
+              east: ext.boundaries.east?.value,
+              west: ext.boundaries.west?.value,
+            } : undefined,
+
+            documentUpload: data.documentUpload || undefined,
+
+            fieldVerification: data.fieldVerification || undefined,
+
+            auditTrail: data.auditTrail || undefined,
+
+            kyc: data.kyc || undefined,
+
+            extractedData: ext,
+            initialConsent: data.initialConsent,
+            finalConsent: data.finalConsent,
           };
         });
     }

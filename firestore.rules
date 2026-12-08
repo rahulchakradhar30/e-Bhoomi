@@ -72,6 +72,25 @@ service cloud.firestore {
     }
 
     // ============================================================
+    // DEMO USER ACCESS SYSTEM — server-side (Admin SDK) only
+    // ============================================================
+    match /demoAccounts/{accountId} {
+      allow read, write: if false;
+    }
+
+    match /demoSessions/{sessionId} {
+      allow read, write: if false;
+    }
+
+    match /demoAuditLogs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /demoSettings/{docId} {
+      allow read, write: if false;
+    }
+
+    // ============================================================
     // USER PROFILES
     // ============================================================
     match /users/{userId} {
