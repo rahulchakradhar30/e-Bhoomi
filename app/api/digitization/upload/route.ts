@@ -1,8 +1,51 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cloudinaryStorage } from '@/lib/storage/cloudinaryService';
+import { getDemoSessionFromRequest } from '@/lib/demo/demoAuth';
+import { getClientIp } from '@/lib/demo/demoCrypto';
+import { logDemoAuditEvent } from '@/lib/demo/demoAudit';
+import { createDemoStorageReference, storeDemoTempFile } from '@/lib/demo/tempStorage';
 
 export async function POST(req: NextRequest) {
+  const demoCtx = await getDemoSessionFromRequest(req);
+  const ipAddress = getClientIp(req);
+
   try {
+    if (demoCtx) {
+      if (!demoCtx.allowedFeatures.fileUpload) {
+        await logDemoAuditEvent({
+          category: 'DEMO_WORKFLOW',
+          action: 'FEATURE_RESTRICTED',
+          description: `Demo user "${demoCtx.account.username}" attempted file upload while feature is disabled.`,
+          actorType: 'DEMO_USER',
+          actorId: demoCtx.account.id,
+          actorName: demoCtx.account.username,
+          targetDemoAccountId: demoCtx.account.id,
+          targetUsername: demoCtx.account.username,
+          sessionId: demoCtx.session.sessionId,
+          ipAddress,
+          result: 'FAILURE',
+        });
+        return NextResponse.json(
+          { error: 'File upload has been restricted for your demo account by the administrator.' },
+          { status: 403 }
+        );
+      }
+
+      await logDemoAuditEvent({
+        category: 'DEMO_WORKFLOW',
+        action: 'FILE_UPLOAD_INITIATED',
+        description: `Demo user "${demoCtx.account.username}" initiated a temporary file upload.`,
+        actorType: 'DEMO_USER',
+        actorId: demoCtx.account.id,
+        actorName: demoCtx.account.username,
+        targetDemoAccountId: demoCtx.account.id,
+        targetUsername: demoCtx.account.username,
+        sessionId: demoCtx.session.sessionId,
+        ipAddress,
+        result: 'SUCCESS',
+      });
+    }
+
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
     const documentType = (formData.get('documentType') as string) || 'ADANGAL';
@@ -20,6 +63,21 @@ export async function POST(req: NextRequest) {
     ];
 
     if (!allowedMimeTypes.includes(file.type.toLowerCase())) {
+      if (demoCtx) {
+        await logDemoAuditEvent({
+          category: 'DEMO_WORKFLOW',
+          action: 'FILE_UPLOAD_FAILED',
+          description: `Demo file upload rejected due to invalid MIME type (${file.type}).`,
+          actorType: 'DEMO_USER',
+          actorId: demoCtx.account.id,
+          actorName: demoCtx.account.username,
+          targetDemoAccountId: demoCtx.account.id,
+          targetUsername: demoCtx.account.username,
+          sessionId: demoCtx.session.sessionId,
+          ipAddress,
+          result: 'FAILURE',
+        });
+      }
       return NextResponse.json(
         { error: `Invalid file format (${file.type}). Supported: PDF, JPG, JPEG, PNG.` },
         { status: 400 }
@@ -28,22 +86,35 @@ export async function POST(req: NextRequest) {
 
     const maxSizeBytes = 25 * 1024 * 1024; // 25MB
     if (file.size > maxSizeBytes) {
+      if (demoCtx) {
+        await logDemoAuditEvent({
+          category: 'DEMO_WORKFLOW',
+          action: 'FILE_UPLOAD_FAILED',
+          description: `Demo file upload rejected because size (${file.size} bytes) exceeds 25MB.`,
+          actorType: 'DEMO_USER',
+          actorId: demoCtx.account.id,
+          actorName: demoCtx.account.username,
+          targetDemoAccountId: demoCtx.account.id,
+          targetUsername: demoCtx.account.username,
+          sessionId: demoCtx.session.sessionId,
+          ipAddress,
+          result: 'FAILURE',
+        });
+      }
       return NextResponse.json(
         { error: 'File size exceeds maximum allowed limit of 25MB.' },
         { status: 400 }
       );
     }
 
-    console.log(`[UPLOAD] document received (name: ${file.name}, type: ${file.type}, size: ${file.size} bytes)`);
-
-    // Generate secure Cloudinary storage reference ID
     const refId = `DOC-${Date.now()}-${crypto.randomUUID().substring(0, 8).toUpperCase()}`;
-    const storageReference = cloudinaryStorage.createStorageReference(
-      `vro_digitization_${documentType.toLowerCase()}`,
-      refId,
-      file.name
-    );
-    console.log(`[STORAGE] storageReference resolved`);
+    const storageReference = demoCtx
+      ? createDemoStorageReference(demoCtx.session.sessionId, refId, file.name)
+      : cloudinaryStorage.createStorageReference(
+          `vro_digitization_${documentType.toLowerCase()}`,
+          refId,
+          file.name
+        );
 
     // Read real binary buffer from uploaded file
     const buffer = await file.arrayBuffer();
@@ -82,8 +153,26 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Persist real file bytes in server-side storage keyed by storageReference
-    await cloudinaryStorage.storeDocument(storageReference, buffer, file.type, file.name);
+    // Store in isolated temporary session storage for demo users; otherwise production storage
+    if (demoCtx) {
+      storeDemoTempFile(demoCtx.session.sessionId, storageReference, buffer, file.type, file.name);
+      await logDemoAuditEvent({
+        category: 'DEMO_WORKFLOW',
+        action: 'FILE_UPLOAD_SUCCESS',
+        description: `Demo user "${demoCtx.account.username}" uploaded temporary test file (${file.type}, ${file.size} bytes, ${actualPageCount} page(s)).`,
+        actorType: 'DEMO_USER',
+        actorId: demoCtx.account.id,
+        actorName: demoCtx.account.username,
+        targetDemoAccountId: demoCtx.account.id,
+        targetUsername: demoCtx.account.username,
+        sessionId: demoCtx.session.sessionId,
+        ipAddress,
+        result: 'SUCCESS',
+        metadata: { fileType: file.type, fileSizeBytes: file.size, pageCount: actualPageCount },
+      });
+    } else {
+      await cloudinaryStorage.storeDocument(storageReference, buffer, file.type, file.name);
+    }
 
     const documentUrl = `/api/digitization/document?ref=${encodeURIComponent(storageReference)}`;
 
@@ -96,8 +185,24 @@ export async function POST(req: NextRequest) {
       fileSizeBytes: file.size,
       pageCount: actualPageCount,
       uploadedAt: new Date().toISOString(),
+      isDemoTemporary: !!demoCtx,
     });
   } catch (err: any) {
+    if (demoCtx) {
+      await logDemoAuditEvent({
+        category: 'DEMO_WORKFLOW',
+        action: 'FILE_UPLOAD_FAILED',
+        description: `Demo file upload failed: ${err?.message || 'Unknown error'}`,
+        actorType: 'DEMO_USER',
+        actorId: demoCtx.account.id,
+        actorName: demoCtx.account.username,
+        targetDemoAccountId: demoCtx.account.id,
+        targetUsername: demoCtx.account.username,
+        sessionId: demoCtx.session.sessionId,
+        ipAddress,
+        result: 'FAILURE',
+      });
+    }
     console.error('Server upload API error:', err);
     return NextResponse.json({ error: err.message || 'Internal server error during upload.' }, { status: 500 });
   }

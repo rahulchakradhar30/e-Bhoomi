@@ -23,25 +23,39 @@ import { DigitizationCaseDocument } from '@/types/digitizationCase';
 import { useCurrentUser } from '@/context/AuthContext';
 
 export default function OfficerDashboardPage() {
-  const { officerProfile } = useCurrentUser();
+  const { officerProfile, isDemoUser, demoUser, isLoading: authLoading } = useCurrentUser();
   const [cases, setCases] = useState<DigitizationCaseDocument[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const officerId = officerProfile?.officerId || 'AP-545-VRO-00101';
+  const officerId = isDemoUser ? `DEMO:${demoUser?.username || 'USER'}` : (officerProfile?.officerId || 'AP-545-VRO-00101');
 
   useEffect(() => {
+    if (authLoading) return;
     const fetchCases = async () => {
+      setLoading(true);
       try {
-        const fetched = await getAssignedCasesForOfficer(officerId);
-        setCases(fetched);
+        if (isDemoUser) {
+          // Demo users start completely empty and only see temporary files from their own active session
+          const res = await fetch('/api/demo/workspace/cases', { cache: 'no-store' });
+          if (res.ok) {
+            const data = await res.json();
+            setCases(Array.isArray(data?.cases) ? data.cases : []);
+          } else {
+            setCases([]);
+          }
+        } else {
+          const fetched = await getAssignedCasesForOfficer(officerId);
+          setCases(fetched);
+        }
       } catch (err) {
         console.error('Failed to load dashboard cases:', err);
+        if (isDemoUser) setCases([]);
       } finally {
         setLoading(false);
       }
     };
     fetchCases();
-  }, [officerId]);
+  }, [officerId, isDemoUser, authLoading]);
 
   const totalSubmitted = cases.filter((c) => c.workflowStatus !== 'DRAFT').length;
   const aiProcessed = cases.filter((c) => c.workflowStatus !== 'DRAFT').length;
@@ -66,28 +80,45 @@ export default function OfficerDashboardPage() {
 
       <WorkspaceHeader
         title="VILLAGE REVENUE OFFICER DASHBOARD"
-        subtitle="Operational Summary & Land Record Digitization Workspace"
+        subtitle={
+          isDemoUser
+            ? 'Demo VRO Workspace — Isolated Temporary Session (Zero Preloaded Records)'
+            : 'Operational Summary & Land Record Digitization Workspace'
+        }
         action={
-          <Link href="/officer/digitization/new" className="new-digitization-btn">
-            <FileUp className="w-4 h-4" />
-            <span>New Digitization Entry</span>
-          </Link>
+          (!isDemoUser || demoUser?.allowedFeatures?.newDigitization) ? (
+            <Link href="/officer/digitization/new" className="new-digitization-btn">
+              <FileUp className="w-4 h-4" />
+              <span>New Digitization Entry</span>
+            </Link>
+          ) : undefined
         }
       />
 
       {/* Dynamic Genuine Jurisdiction Bar */}
       <div className="jurisdiction-bar">
         <MapPin className="w-4 h-4 text-navy flex-shrink-0" />
-        <span className="font-bold text-navy">ASSIGNED JURISDICTION:</span>
-        <span className="font-semibold">{jurisdictionState}</span>
-        <span className="jurisdiction-sep">|</span>
-        <span className="font-semibold">{jurisdictionDistrict} District</span>
-        <span className="jurisdiction-sep">|</span>
-        <span className="font-semibold">{jurisdictionMandal}</span>
-        {jurisdictionVillage && (
+        {isDemoUser ? (
           <>
+            <span className="font-bold text-navy">DEMO ENVIRONMENT:</span>
+            <span className="font-semibold">Isolated Temporary Session ({demoUser?.username})</span>
             <span className="jurisdiction-sep">|</span>
-            <span className="font-semibold">Village: {jurisdictionVillage}</span>
+            <span className="font-semibold">No Production Data Connected</span>
+          </>
+        ) : (
+          <>
+            <span className="font-bold text-navy">ASSIGNED JURISDICTION:</span>
+            <span className="font-semibold">{jurisdictionState}</span>
+            <span className="jurisdiction-sep">|</span>
+            <span className="font-semibold">{jurisdictionDistrict} District</span>
+            <span className="jurisdiction-sep">|</span>
+            <span className="font-semibold">{jurisdictionMandal}</span>
+            {jurisdictionVillage && (
+              <>
+                <span className="jurisdiction-sep">|</span>
+                <span className="font-semibold">Village: {jurisdictionVillage}</span>
+              </>
+            )}
           </>
         )}
       </div>

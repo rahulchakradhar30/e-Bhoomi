@@ -6,6 +6,7 @@ import { GovernmentHeader } from '@/components/government/GovernmentHeader';
 import { TopBar } from '@/components/navigation/TopBar';
 import { Sidebar } from '@/components/navigation/Sidebar';
 import { Footer } from '@/components/government/Footer';
+import { DemoRouteBlocker } from '@/components/auth/DemoRouteBlocker';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -25,25 +26,28 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { label: 'Roles & Permissions', href: '/admin/roles' },
     { label: 'Notifications', href: '/admin/notifications' },
     { label: 'Audit Trail', href: '/admin/audit' },
+    { label: 'Demo Access', href: '/admin/demo-access' },
     { label: 'Security', href: '/admin/security' },
     { label: 'Settings', href: '/admin/settings' }
   ];
 
   return (
-    <div className="ebhoomi-full-portal-layout">
-      <GovernmentHeader showPublicNav={false} />
-      <TopBar
-        roleTitle="SYSTEM ADMINISTRATION"
-        roleScope="HIGH-SECURITY SYSTEM CONSOLE"
-        userName="System Administrator"
-      />
-      <Sidebar items={navItems} />
-      <main className="portal-main-content workspace-fitted-viewport">
-        <div className="content-container officer-dashboard-main">
-          {children}
-        </div>
-      </main>
-      <Footer />
-    </div>
+    <DemoRouteBlocker portalName="System Administration Console">
+      <div className="ebhoomi-full-portal-layout">
+        <GovernmentHeader showPublicNav={false} />
+        <TopBar
+          roleTitle="SYSTEM ADMINISTRATION"
+          roleScope="HIGH-SECURITY SYSTEM CONSOLE"
+          userName="System Administrator"
+        />
+        <Sidebar items={navItems} />
+        <main className="portal-main-content workspace-fitted-viewport">
+          <div className="content-container officer-dashboard-main">
+            {children}
+          </div>
+        </main>
+        <Footer />
+      </div>
+    </DemoRouteBlocker>
   );
 }

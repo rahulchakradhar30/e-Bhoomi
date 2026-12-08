@@ -115,7 +115,7 @@ export default function OfficerReviewQueuePage() {
                   <button
                     type="button"
                     onClick={() => setSelectedCase(c)}
-                    className="px-4 py-2 bg-navy-900 hover:bg-navy-800 text-amber-300 font-bold text-xs rounded flex items-center gap-1.5"
+                    className="gov-btn-navy-gold"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>Inspect & Review</span>
@@ -136,7 +136,7 @@ export default function OfficerReviewQueuePage() {
               <button
                 type="button"
                 onClick={() => setSelectedCase(null)}
-                className="text-xs font-bold text-navy-900 underline"
+                className="gov-btn-secondary"
               >
                 ← Return to Review Queue List
               </button>
@@ -172,7 +172,7 @@ export default function OfficerReviewQueuePage() {
                   <button
                     type="button"
                     onClick={() => handleRequestCorrection(selectedCase.caseId)}
-                    className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded flex items-center gap-1.5"
+                    className="gov-btn-amber"
                   >
                     <XCircle className="w-4 h-4" />
                     <span>Request VRO Correction</span>
@@ -181,7 +181,7 @@ export default function OfficerReviewQueuePage() {
                   <button
                     type="button"
                     onClick={() => handleApprove(selectedCase.caseId)}
-                    className="px-6 py-2 bg-green-700 hover:bg-green-800 text-white font-bold text-xs rounded flex items-center gap-1.5 shadow"
+                    className="gov-btn-green"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Approve & Mark DIGITIZED</span>

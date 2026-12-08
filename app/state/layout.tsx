@@ -4,6 +4,7 @@ import { GovernmentHeader } from '@/components/government/GovernmentHeader';
 import { TopBar } from '@/components/navigation/TopBar';
 import { Sidebar } from '@/components/navigation/Sidebar';
 import { Footer } from '@/components/government/Footer';
+import { DemoRouteBlocker } from '@/components/auth/DemoRouteBlocker';
 
 export default function StateLayout({ children }: { children: React.ReactNode }) {
   const navItems = [
@@ -20,20 +21,22 @@ export default function StateLayout({ children }: { children: React.ReactNode })
   ];
 
   return (
-    <div className="ebhoomi-full-portal-layout">
-      <GovernmentHeader showPublicNav={false} />
-      <TopBar
-        roleTitle="STATE LAND RECORD ADMINISTRATION"
-        roleScope="STATE LAND RECORDS AUTHORITY WORKSPACE"
-        userName="State Land Records Commissioner"
-      />
-      <Sidebar items={navItems} />
-      <main className="portal-main-content workspace-fitted-viewport">
-        <div className="content-container officer-dashboard-main">
-          {children}
-        </div>
-      </main>
-      <Footer />
-    </div>
+    <DemoRouteBlocker portalName="State Land Record Administration">
+      <div className="ebhoomi-full-portal-layout">
+        <GovernmentHeader showPublicNav={false} />
+        <TopBar
+          roleTitle="STATE LAND RECORD ADMINISTRATION"
+          roleScope="STATE LAND RECORDS AUTHORITY WORKSPACE"
+          userName="State Land Records Commissioner"
+        />
+        <Sidebar items={navItems} />
+        <main className="portal-main-content workspace-fitted-viewport">
+          <div className="content-container officer-dashboard-main">
+            {children}
+          </div>
+        </main>
+        <Footer />
+      </div>
+    </DemoRouteBlocker>
   );
 }

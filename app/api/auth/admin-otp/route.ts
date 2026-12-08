@@ -8,6 +8,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase/admin-init';
 import { sendAdminOtpEmail } from '@/lib/email/emailService';
+import { logDemoAuditEvent } from '@/lib/demo/demoAudit';
+import { getClientIp } from '@/lib/demo/demoCrypto';
 
 const OTP_TTL_SECONDS = 300; // 5 minutes
 
@@ -170,6 +172,17 @@ export async function PUT(request: NextRequest) {
       reason: 'Admin login two-factor authentication.',
       timestamp: new Date().toISOString(),
       jurisdiction: 'SYSTEM',
+    });
+
+    await logDemoAuditEvent({
+      category: 'ADMIN_ACTIVITY',
+      action: 'ADMIN_LOGIN',
+      description: `Administrator ${decoded.email || decoded.uid} signed in via 2FA OTP.`,
+      actorType: 'ADMIN',
+      actorId: decoded.uid,
+      actorName: decoded.email || decoded.uid,
+      ipAddress: getClientIp(request),
+      result: 'SUCCESS',
     });
 
     return NextResponse.json({

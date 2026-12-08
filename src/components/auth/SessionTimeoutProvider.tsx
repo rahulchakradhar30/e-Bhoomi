@@ -11,7 +11,7 @@ const WARNING_THRESHOLD_MS = 4.5 * 60 * 1000; // 4 Minutes 30 Seconds (270,000 m
 const CHECK_INTERVAL_MS = 1000; // Check every 1 second
 
 export const SessionTimeoutProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { status, officerProfile } = useAuth();
+  const { status, officerProfile, isDemoUser, logoutDemoUser } = useAuth();
   const isAuthenticated = status === 'AUTHENTICATED';
   const router = useRouter();
 
@@ -41,15 +41,19 @@ export const SessionTimeoutProvider: React.FC<{ children: React.ReactNode }> = (
       if (typeof window !== 'undefined') {
         window.localStorage.setItem('ebhoomi_session_event', JSON.stringify({ action: 'LOGOUT', reason, timestamp: Date.now() }));
       }
-      await signOut();
+      if (isDemoUser) {
+        await logoutDemoUser();
+      } else {
+        await signOut();
+      }
     } catch (err) {
       console.error('Logout error during session expiration:', err);
     } finally {
-      const isSystemAdmin = officerProfile?.roleId === 'SYSTEM_ADMIN' || officerProfile?.roleId === 'STATE_ADMIN';
+      const isSystemAdmin = !isDemoUser && (officerProfile?.roleId === 'SYSTEM_ADMIN' || officerProfile?.roleId === 'STATE_ADMIN');
       const redirectPath = isSystemAdmin ? '/admin/login' : '/login';
       router.push(redirectPath);
     }
-  }, [officerProfile, router]);
+  }, [officerProfile, isDemoUser, logoutDemoUser, router]);
 
   // 1. Attach real user interaction DOM listeners
   useEffect(() => {

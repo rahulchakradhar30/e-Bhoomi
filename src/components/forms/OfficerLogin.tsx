@@ -1,18 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, Eye, EyeOff, KeyRound, AlertCircle, Loader2, CheckCircle2, ArrowLeft, Mail } from 'lucide-react';
+import { ShieldCheck, Eye, EyeOff, KeyRound, AlertCircle, Loader2, CheckCircle2, ArrowLeft, Mail, Info } from 'lucide-react';
 import { resolveDashboardRoute } from '@/services/authService';
 import { signInWithEmailPassword, requestPasswordReset } from '@/lib/services/authService';
 import { getOfficerByAuthUid } from '@/lib/services/officerService';
 import { getUserProfile } from '@/lib/services/userService';
+import { useAuth } from '@/context/AuthContext';
 
 type LoginStep = 'CREDENTIALS' | 'AUTHENTICATING';
 type FormMode = 'LOGIN' | 'FORGOT_PASSWORD';
 
 export const OfficerLogin: React.FC = () => {
   const router = useRouter();
+  const { refreshDemoSession } = useAuth();
   const [mode, setMode] = useState<FormMode>('LOGIN');
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
@@ -20,10 +22,46 @@ export const OfficerLogin: React.FC = () => {
   const [step, setStep] = useState<LoginStep>('CREDENTIALS');
   const [loadingLabel, setLoadingLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isDemoIdDetected, setIsDemoIdDetected] = useState(false);
 
   // Forgot password state
   const [resetSent, setResetSent] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
+
+  // Identify whether the entered Login ID belongs to a Demo User account
+  useEffect(() => {
+    const trimmed = loginId.trim();
+    if (!trimmed || trimmed.length < 3 || trimmed.includes('@')) {
+      setIsDemoIdDetected(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/demo/auth/check-username', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ loginId: trimmed }),
+        });
+        if (!cancelled && res.ok) {
+          const data = await res.json();
+          const detected = !!data?.isDemoAccount;
+          setIsDemoIdDetected(detected);
+          if (detected && mode === 'FORGOT_PASSWORD') {
+            setMode('LOGIN');
+          }
+        }
+      } catch {
+        // ignore network errors during check
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [loginId, mode]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,6 +70,40 @@ export const OfficerLogin: React.FC = () => {
 
     try {
       const input = loginId.trim();
+
+      // Check if this is a Demo User account (never uses email or Firebase Auth)
+      let isDemo = isDemoIdDetected;
+      if (!isDemo && input && !input.includes('@')) {
+        const checkRes = await fetch('/api/demo/auth/check-username', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ loginId: input }),
+        });
+        if (checkRes.ok) {
+          const checkData = await checkRes.json();
+          isDemo = !!checkData?.isDemoAccount;
+          setIsDemoIdDetected(isDemo);
+        }
+      }
+
+      if (isDemo) {
+        setLoadingLabel('Authenticating demo session...');
+        const demoRes = await fetch('/api/demo/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: input, password }),
+        });
+        const demoData = await demoRes.json();
+        if (!demoRes.ok || !demoData.success) {
+          setError(demoData.error || 'Invalid Demo User ID or password.');
+          setStep('CREDENTIALS');
+          return;
+        }
+        await refreshDemoSession();
+        router.push('/officer/dashboard');
+        return;
+      }
+
       let emailToUse: string;
 
       if (input.includes('@')) {
@@ -257,19 +329,44 @@ export const OfficerLogin: React.FC = () => {
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('FORGOT_PASSWORD');
-                  setError(null);
-                  setResetSent(false);
+            {!isDemoIdDetected && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('FORGOT_PASSWORD');
+                    setError(null);
+                    setResetSent(false);
+                  }}
+                  style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Forgot Password?
+                </button>
+              </div>
+            )}
+            {isDemoIdDetected && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 8,
+                  backgroundColor: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  borderRadius: 6,
+                  padding: '8px 10px',
+                  marginTop: 8,
+                  color: '#1e3a8a',
+                  fontSize: 12,
+                  lineHeight: 1.4,
                 }}
-                style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
               >
-                Forgot Password?
-              </button>
-            </div>
+                <Info className="w-4 h-4 flex-shrink-0" style={{ marginTop: 1, color: '#2563eb' }} />
+                <span>
+                  <strong>Demo Account Detected:</strong> Password recovery is disabled for demo accounts.
+                  Approximate IP-based login location is recorded for administrative monitoring, and uploaded test files are temporary.
+                </span>
+              </div>
+            )}
           </div>
 
           {/* ── Status area to prevent CLS ────────────────────────────── */}

@@ -32,8 +32,8 @@ import { getRevenueDivisions, getSubdistricts, getVillages, getSachivalayams, ge
 import { useCurrentUser } from '@/context/AuthContext';
 
 export const DocumentDigitization: React.FC = () => {
-  const { officerProfile } = useCurrentUser();
-  const officerId = officerProfile?.officerId || 'AP-545-VRO-00101';
+  const { officerProfile, isDemoUser, demoUser, isLoading: authLoading } = useCurrentUser();
+  const officerId = isDemoUser ? `DEMO:${demoUser?.username || 'USER'}` : (officerProfile?.officerId || 'AP-545-VRO-00101');
 
   const [currentStepIndex, setCurrentStepIndex] = useState(1);
   const [caseId] = useState(() => `DIG-${new Date().getFullYear()}-${Date.now().toString(36).toUpperCase()}`);
@@ -59,8 +59,9 @@ export const DocumentDigitization: React.FC = () => {
   // Validation flags for current step
   const [isCurrentStepValid, setIsCurrentStepValid] = useState(false);
 
-  // Try resuming draft on mount
+  // Try resuming draft on mount (disabled for Demo Users to ensure zero preloaded/persisted data)
   useEffect(() => {
+    if (authLoading || isDemoUser) return;
     const checkDraft = async () => {
       try {
         const draft = await getActiveDraftForOfficer(officerId);
@@ -79,7 +80,7 @@ export const DocumentDigitization: React.FC = () => {
       }
     };
     checkDraft();
-  }, [officerId]);
+  }, [officerId, isDemoUser, authLoading]);
 
   // Update step validity state depending on step
   useEffect(() => {
@@ -100,7 +101,10 @@ export const DocumentDigitization: React.FC = () => {
         setIsCurrentStepValid(!!structuredData);
         break;
       case 6:
-        setIsCurrentStepValid(!!fieldVerification && fieldVerification.photos.length >= 4);
+        setIsCurrentStepValid(
+          (isDemoUser && !demoUser?.allowedFeatures?.fieldVerification) ||
+          (!!fieldVerification && fieldVerification.photos.length >= 4)
+        );
         break;
       case 7:
         setIsCurrentStepValid(true);
@@ -132,7 +136,15 @@ export const DocumentDigitization: React.FC = () => {
     };
 
     try {
-      await saveDigitizationDraft(draftDoc);
+      if (isDemoUser) {
+        await fetch('/api/demo/workspace/cases', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ caseDoc: draftDoc }),
+        });
+      } else {
+        await saveDigitizationDraft(draftDoc);
+      }
     } catch (err) {
       console.error('Draft save failed:', err);
     }
@@ -308,10 +320,28 @@ export const DocumentDigitization: React.FC = () => {
     };
 
     try {
-      await createDigitizationCase(caseDoc);
-      await createLandRecord(landRecDoc);
+      if (isDemoUser) {
+        // Demo users NEVER write to production digitizationCases or landRecords
+        await fetch('/api/demo/workspace/cases', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ caseDoc }),
+        });
+        await fetch('/api/demo/audit-event', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'FILE_PROCESSING_COMPLETED',
+            description: `Demo user completed temporary digitization workflow (${caseDoc.caseId}).`,
+            result: 'SUCCESS',
+          }),
+        });
+      } else {
+        await createDigitizationCase(caseDoc);
+        await createLandRecord(landRecDoc);
+      }
     } catch (err) {
-      console.error('Failed to save digitization case or land record to Firestore:', err);
+      console.error('Failed to save digitization case or land record:', err);
     }
 
     setCompletedCaseDoc(caseDoc);

@@ -79,7 +79,7 @@ export const KYCStep: React.FC<KYCStepProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="px-4 py-2 text-xs font-bold text-navy-900 border border-slate-300 rounded hover:bg-slate-100"
+            className="gov-btn-secondary"
           >
             ← Back to Field Verification
           </button>
@@ -87,7 +87,7 @@ export const KYCStep: React.FC<KYCStepProps> = ({
           <button
             type="button"
             onClick={handleProceed}
-            className="px-6 py-2.5 bg-navy-900 hover:bg-navy-800 text-amber-300 font-bold text-xs uppercase tracking-wider rounded-md shadow flex items-center gap-2"
+            className="gov-btn-navy-gold"
           >
             <span>Proceed to Final Summary & Consent</span>
             <ArrowRight className="w-4 h-4" />

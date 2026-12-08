@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import { WorkspacePanel } from '@/components/workspace/WorkspacePanel';
 import { SUPPORTED_DOCUMENT_TYPES, DocumentCategoryCode } from '@/config/digitizationSchemas';
-import { FileUp, FileText, CheckCircle2, AlertCircle, Trash2, UploadCloud } from 'lucide-react';
+import { FileUp, FileText, CheckCircle2, AlertCircle, Trash2, UploadCloud, Clock } from 'lucide-react';
 import { DocumentUploadRecord } from '@/types/digitizationCase';
+import { useCurrentUser } from '@/context/AuthContext';
 
 interface UploadStepProps {
   documentType: DocumentCategoryCode;
@@ -20,6 +21,7 @@ export const UploadStep: React.FC<UploadStepProps> = ({
   onUploadCompleted,
   onValidityChange,
 }) => {
+  const { isDemoUser, demoUser, officerProfile } = useCurrentUser();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -88,7 +90,7 @@ export const UploadStep: React.FC<UploadStepProps> = ({
         pageCount: data.pageCount,
         storageReference: data.storageReference,
         uploadedAt: data.uploadedAt,
-        uploadedByOfficerId: 'AP-545-VRO-00101',
+        uploadedByOfficerId: isDemoUser ? `DEMO:${demoUser?.username || 'USER'}` : (officerProfile?.officerId || 'AP-545-VRO-00101'),
         documentUrl: data.documentUrl || localBlobUrl,
       };
 
@@ -133,7 +135,44 @@ export const UploadStep: React.FC<UploadStepProps> = ({
         title="DOCUMENT SCAN FILE UPLOAD"
         guidance="Preferred format: Multi-page PDF for complete register preservation. High-resolution JPG/JPEG/PNG scans (min 300 DPI) are also supported."
       >
-        {!uploadRecord ? (
+        {isDemoUser && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10,
+              backgroundColor: '#fffbeb',
+              border: '1px solid #fcd34d',
+              borderRadius: 6,
+              padding: '10px 14px',
+              marginBottom: 14,
+              color: '#92400e',
+              fontSize: 13,
+            }}
+          >
+            <Clock className="w-4 h-4 flex-shrink-0" style={{ marginTop: 2, color: '#d97706' }} />
+            <div>
+              <strong>Temporary Demo Upload Notice:</strong> Uploaded files are processed in isolated temporary storage
+              for this demo session only. They are never saved to permanent production storage or databases and will be
+              <strong> automatically deleted</strong> upon logout, session expiration, or cleanup.
+            </div>
+          </div>
+        )}
+        {isDemoUser && demoUser && !demoUser.allowedFeatures.fileUpload ? (
+          <div
+            style={{
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              borderRadius: 6,
+              padding: 20,
+              textAlign: 'center',
+              color: '#991b1b',
+              fontSize: 14,
+            }}
+          >
+            <strong>File Upload Disabled:</strong> The administrator has restricted file uploads for this demo account.
+          </div>
+        ) : !uploadRecord ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div className={`digi-upload-zone ${selectedFile ? 'has-file' : ''}`}>
               <input

@@ -9,6 +9,7 @@ import { getDigitizationCase } from '@/lib/services/digitizationService';
 import { DigitizationCaseDocument } from '@/types/digitizationCase';
 import { SUPPORTED_DOCUMENT_TYPES } from '@/config/digitizationSchemas';
 import { DocumentViewer } from '@/components/documents/DocumentViewer';
+import { useCurrentUser } from '@/context/AuthContext';
 import {
   FileText,
   CheckCircle2,
@@ -34,19 +35,31 @@ export default function DigitizationDetailPage() {
   const params = useParams();
   const router = useRouter();
   const caseId = (params?.id as string) || '';
+  const { isDemoUser, isLoading: authLoading } = useCurrentUser();
 
   const [caseDoc, setCaseDoc] = useState<DigitizationCaseDocument | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'certificate' | 'document' | 'checklist' | 'audit'>('certificate');
 
   useEffect(() => {
-    if (!caseId) return;
+    if (!caseId || authLoading) return;
 
     const loadCase = async () => {
       setLoading(true);
       try {
-        const data = await getDigitizationCase(caseId);
-        setCaseDoc(data);
+        if (isDemoUser) {
+          const res = await fetch('/api/demo/workspace/cases', { cache: 'no-store' });
+          if (res.ok) {
+            const payload = await res.json();
+            const found = (payload?.cases || []).find((c: DigitizationCaseDocument) => c.caseId === caseId) || null;
+            setCaseDoc(found);
+          } else {
+            setCaseDoc(null);
+          }
+        } else {
+          const data = await getDigitizationCase(caseId);
+          setCaseDoc(data);
+        }
       } catch (err) {
         console.error('Failed to load digitization case:', err);
       } finally {
@@ -55,7 +68,7 @@ export default function DigitizationDetailPage() {
     };
 
     loadCase();
-  }, [caseId]);
+  }, [caseId, isDemoUser, authLoading]);
 
   const docConfig = SUPPORTED_DOCUMENT_TYPES.find((d) => d.code === caseDoc?.documentType);
   const isDigitized = caseDoc?.workflowStatus === 'DIGITIZED' || caseDoc?.workflowStatus === 'FINAL_SUBMITTED';
@@ -125,7 +138,7 @@ export default function DigitizationDetailPage() {
           </p>
           <Link
             href="/officer/history"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-navy-900 text-white rounded font-bold text-xs"
+            className="gov-btn-navy"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Return to Digitization History</span>
@@ -152,7 +165,7 @@ export default function DigitizationDetailPage() {
         <div className="flex items-center gap-2">
           <Link
             href="/officer/history"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-navy-900 hover:text-blue-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded transition-colors"
+            className="gov-btn-secondary"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Digitization History</span>
@@ -175,7 +188,7 @@ export default function DigitizationDetailPage() {
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-navy-900 hover:bg-navy-800 text-white font-bold text-xs rounded shadow-sm transition-colors"
+            className="gov-btn-navy"
             title="Print Official Government Record Certificate"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -189,9 +202,7 @@ export default function DigitizationDetailPage() {
         <button
           type="button"
           onClick={() => setActiveTab('certificate')}
-          className={`px-3 py-1.5 text-xs font-bold rounded transition-colors flex items-center gap-1.5 ${
-            activeTab === 'certificate' ? 'bg-navy-900 text-white shadow-sm' : 'text-slate-700 hover:bg-white'
-          }`}
+          className={activeTab === 'certificate' ? 'gov-btn-navy' : 'gov-btn-secondary'}
         >
           <FileCheck className="w-3.5 h-3.5" />
           <span>Official Digitized Certificate</span>
@@ -199,9 +210,7 @@ export default function DigitizationDetailPage() {
         <button
           type="button"
           onClick={() => setActiveTab('document')}
-          className={`px-3 py-1.5 text-xs font-bold rounded transition-colors flex items-center gap-1.5 ${
-            activeTab === 'document' ? 'bg-navy-900 text-white shadow-sm' : 'text-slate-700 hover:bg-white'
-          }`}
+          className={activeTab === 'document' ? 'gov-btn-navy' : 'gov-btn-secondary'}
         >
           <FileText className="w-3.5 h-3.5" />
           <span>Original Scanned Document & OCR</span>
@@ -209,9 +218,7 @@ export default function DigitizationDetailPage() {
         <button
           type="button"
           onClick={() => setActiveTab('checklist')}
-          className={`px-3 py-1.5 text-xs font-bold rounded transition-colors flex items-center gap-1.5 ${
-            activeTab === 'checklist' ? 'bg-navy-900 text-white shadow-sm' : 'text-slate-700 hover:bg-white'
-          }`}
+          className={activeTab === 'checklist' ? 'gov-btn-navy' : 'gov-btn-secondary'}
         >
           <CheckCircle2 className="w-3.5 h-3.5" />
           <span>VRO Verification & AI Pipeline</span>
@@ -219,9 +226,7 @@ export default function DigitizationDetailPage() {
         <button
           type="button"
           onClick={() => setActiveTab('audit')}
-          className={`px-3 py-1.5 text-xs font-bold rounded transition-colors flex items-center gap-1.5 ${
-            activeTab === 'audit' ? 'bg-navy-900 text-white shadow-sm' : 'text-slate-700 hover:bg-white'
-          }`}
+          className={activeTab === 'audit' ? 'gov-btn-navy' : 'gov-btn-secondary'}
         >
           <ShieldCheck className="w-3.5 h-3.5" />
           <span>Legal Attestation & Audit Trail</span>

@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DefaultPreprocessingPipeline } from '@/lib/digitization/preprocessingPipeline';
-import { cloudinaryStorage } from '@/lib/storage/cloudinaryService';
+import { checkDemoFeatureAccess, retrieveDocumentForRequest } from '@/lib/demo/demoPipelineHelper';
 
 export async function POST(req: NextRequest) {
   try {
+    const { blockedResponse } = await checkDemoFeatureAccess(req, 'aiProcessing');
+    if (blockedResponse) return blockedResponse;
+
     const body = await req.json();
     const { sourceFile } = body;
 
@@ -15,9 +18,9 @@ export async function POST(req: NextRequest) {
     let mimeType = sourceFile.fileType || 'application/pdf';
     let fileName = sourceFile.originalFileName || 'document.pdf';
 
-    // Retrieve real document bytes from storage reference
+    // Retrieve real document bytes from storage reference (demo temp or production)
     if (sourceFile.storageReference) {
-      const storedDoc = await cloudinaryStorage.retrieveDocument(sourceFile.storageReference);
+      const storedDoc = await retrieveDocumentForRequest(req, sourceFile.storageReference);
       if (storedDoc) {
         fileBuffer = storedDoc.buffer;
         mimeType = storedDoc.mimeType || mimeType;

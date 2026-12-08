@@ -4,6 +4,7 @@ import { GovernmentHeader } from '@/components/government/GovernmentHeader';
 import { TopBar } from '@/components/navigation/TopBar';
 import { Sidebar } from '@/components/navigation/Sidebar';
 import { Footer } from '@/components/government/Footer';
+import { DemoRouteBlocker } from '@/components/auth/DemoRouteBlocker';
 
 export default function RdoLayout({ children }: { children: React.ReactNode }) {
   const navItems = [
@@ -16,20 +17,22 @@ export default function RdoLayout({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="ebhoomi-full-portal-layout">
-      <GovernmentHeader showPublicNav={false} />
-      <TopBar
-        roleTitle="REVENUE DIVISION ADMINISTRATION"
-        roleScope="REVENUE DIVISIONAL OFFICER WORKSPACE"
-        userName="Revenue Divisional Officer"
-      />
-      <Sidebar items={navItems} />
-      <main className="portal-main-content workspace-fitted-viewport">
-        <div className="content-container officer-dashboard-main">
-          {children}
-        </div>
-      </main>
-      <Footer />
-    </div>
+    <DemoRouteBlocker portalName="Revenue Division Administration">
+      <div className="ebhoomi-full-portal-layout">
+        <GovernmentHeader showPublicNav={false} />
+        <TopBar
+          roleTitle="REVENUE DIVISION ADMINISTRATION"
+          roleScope="REVENUE DIVISIONAL OFFICER WORKSPACE"
+          userName="Revenue Divisional Officer"
+        />
+        <Sidebar items={navItems} />
+        <main className="portal-main-content workspace-fitted-viewport">
+          <div className="content-container officer-dashboard-main">
+            {children}
+          </div>
+        </main>
+        <Footer />
+      </div>
+    </DemoRouteBlocker>
   );
 }

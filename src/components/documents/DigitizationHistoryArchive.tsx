@@ -28,30 +28,43 @@ import {
 import * as XLSX from 'xlsx';
 
 export const DigitizationHistoryArchive: React.FC = () => {
-  const { officerProfile } = useCurrentUser();
+  const { officerProfile, isDemoUser, demoUser, isLoading: authLoading } = useCurrentUser();
   const [cases, setCases] = useState<DigitizationCaseDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'DIGITIZED' | 'PENDING_HIGHER_REVIEW'>('ALL');
 
-  const officerId = officerProfile?.officerId || 'AP-545-VRO-00101';
+  const officerId = isDemoUser ? `DEMO:${demoUser?.username || 'USER'}` : (officerProfile?.officerId || 'AP-545-VRO-00101');
 
   useEffect(() => {
+    if (authLoading) return;
     const fetchCases = async () => {
       setLoading(true);
       try {
-        const data = await getAssignedCasesForOfficer(officerId);
-        // Exclude drafts, show only submitted / processed / digitized cases
-        const submittedCases = data.filter((c) => c.workflowStatus !== 'DRAFT');
-        setCases(submittedCases);
+        if (isDemoUser) {
+          const res = await fetch('/api/demo/workspace/cases', { cache: 'no-store' });
+          if (res.ok) {
+            const data = await res.json();
+            const demoCases: DigitizationCaseDocument[] = Array.isArray(data?.cases) ? data.cases : [];
+            setCases(demoCases.filter((c) => c.workflowStatus !== 'DRAFT'));
+          } else {
+            setCases([]);
+          }
+        } else {
+          const data = await getAssignedCasesForOfficer(officerId);
+          // Exclude drafts, show only submitted / processed / digitized cases
+          const submittedCases = data.filter((c) => c.workflowStatus !== 'DRAFT');
+          setCases(submittedCases);
+        }
       } catch (err) {
         console.error('Failed to load digitization history:', err);
+        if (isDemoUser) setCases([]);
       } finally {
         setLoading(false);
       }
     };
     fetchCases();
-  }, [officerId]);
+  }, [officerId, isDemoUser, authLoading]);
 
   const filteredCases = cases.filter((c) => {
     const search = searchTerm.toLowerCase().trim();
@@ -83,6 +96,7 @@ export const DigitizationHistoryArchive: React.FC = () => {
       : 95;
 
   const handleExportToExcel = () => {
+    if (isDemoUser && !demoUser?.allowedFeatures?.exportExcel) return;
     if (filteredCases.length === 0) return;
 
     const exportRows = filteredCases.map((c, index) => {

@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LlamaDocumentTextProvider } from '@/lib/digitization/llama/llamaDocumentTextProvider';
-import { cloudinaryStorage } from '@/lib/storage/cloudinaryService';
 import { DefaultPreprocessingPipeline } from '@/lib/digitization/preprocessingPipeline';
+import { checkDemoFeatureAccess, retrieveDocumentForRequest } from '@/lib/demo/demoPipelineHelper';
 
 export async function POST(req: NextRequest) {
   try {
+    const { blockedResponse } = await checkDemoFeatureAccess(req, 'aiProcessing');
+    if (blockedResponse) return blockedResponse;
+
     const body = await req.json();
     const { sourceFile, preprocessedPages, documentType } = body;
 
@@ -35,7 +38,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const storedDoc = await cloudinaryStorage.retrieveDocument(sourceFile.storageReference);
+      const storedDoc = await retrieveDocumentForRequest(req, sourceFile.storageReference);
       if (!storedDoc) {
         return NextResponse.json(
           { error: `Document retrieval failed for storage reference: ${sourceFile.storageReference}` },
@@ -58,7 +61,7 @@ export async function POST(req: NextRequest) {
     let fileName = sourceFile?.originalFileName || 'document.pdf';
 
     if (sourceFile?.storageReference) {
-      const storedDoc = await cloudinaryStorage.retrieveDocument(sourceFile.storageReference);
+      const storedDoc = await retrieveDocumentForRequest(req, sourceFile.storageReference);
       if (storedDoc) {
         fileBuffer = storedDoc.buffer;
         mimeType = storedDoc.mimeType || mimeType;

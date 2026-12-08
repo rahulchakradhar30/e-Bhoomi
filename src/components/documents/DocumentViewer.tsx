@@ -63,7 +63,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
                 type="button"
                 onClick={handlePagePrev}
                 disabled={currentPage <= 1}
-                className="p-1 hover:bg-navy-700 disabled:opacity-40 rounded"
+                className="gov-toolbar-icon-btn"
                 title="Previous Page"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
@@ -75,7 +75,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
                 type="button"
                 onClick={handlePageNext}
                 disabled={currentPage >= pageCount}
-                className="p-1 hover:bg-navy-700 disabled:opacity-40 rounded"
+                className="gov-toolbar-icon-btn"
                 title="Next Page"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -87,7 +87,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
           <button
             type="button"
             onClick={handleZoomOut}
-            className="p-1.5 hover:bg-navy-800 rounded text-slate-200"
+            className="gov-toolbar-icon-btn"
             title="Zoom Out"
           >
             <ZoomOut className="w-3.5 h-3.5" />
@@ -96,7 +96,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
           <button
             type="button"
             onClick={handleZoomIn}
-            className="p-1.5 hover:bg-navy-800 rounded text-slate-200"
+            className="gov-toolbar-icon-btn"
             title="Zoom In"
           >
             <ZoomIn className="w-3.5 h-3.5" />
@@ -104,7 +104,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
           <button
             type="button"
             onClick={handleResetZoom}
-            className="p-1.5 hover:bg-navy-800 rounded text-slate-200 ml-1"
+            className="gov-toolbar-icon-btn ml-1"
             title="Fit to Width / Reset Zoom"
           >
             <Maximize className="w-3.5 h-3.5" />
@@ -112,7 +112,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
           <button
             type="button"
             onClick={handleRotate}
-            className="p-1.5 hover:bg-navy-800 rounded text-slate-200"
+            className="gov-toolbar-icon-btn"
             title="Rotate Clockwise"
           >
             <RotateCw className="w-3.5 h-3.5" />

@@ -19,11 +19,16 @@ export const TopBar: React.FC<TopBarProps> = ({
   roleScope,
   userName = 'Authorized Officer',
 }) => {
-  const { status } = useAuth();
+  const { status, isDemoUser, demoUser, logoutDemoUser } = useAuth();
   const router = useRouter();
   const isAuthenticated = status === 'AUTHENTICATED';
 
   const handleLogout = async () => {
+    if (isDemoUser) {
+      await logoutDemoUser();
+      router.push('/login');
+      return;
+    }
     try {
       await signOut();
       router.push('/admin/login');
@@ -43,18 +48,24 @@ export const TopBar: React.FC<TopBarProps> = ({
         {isAuthenticated && (
           <div className="officer-user-badge">
             <div className="user-details-text">
-              <span className="user-role-title">{roleTitle}</span>
-              <span className="user-name">{userName}</span>
+              <span className="user-role-title">
+                {isDemoUser ? 'DEMO VRO WORKSPACE' : roleTitle}
+              </span>
+              <span className="user-name">
+                {isDemoUser ? `DEMO USER: ${demoUser?.username}` : userName}
+              </span>
             </div>
             <div className="user-action-buttons">
-              <button
-                onClick={() => router.push('/auth/change-password')}
-                className="officer-header-btn"
-                title="Change Password"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>Password</span>
-              </button>
+              {!isDemoUser && (
+                <button
+                  onClick={() => router.push('/auth/change-password')}
+                  className="officer-header-btn"
+                  title="Change Password"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Password</span>
+                </button>
+              )}
               <button
                 onClick={handleLogout}
                 className="officer-header-btn logout"

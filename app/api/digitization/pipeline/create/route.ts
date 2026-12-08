@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DocumentCategoryCode } from '@/config/digitizationSchemas';
 import { DocumentProcessingJob } from '@/types/documentProcessingJob';
+import { checkDemoFeatureAccess } from '@/lib/demo/demoPipelineHelper';
+import { logDemoAuditEvent } from '@/lib/demo/demoAudit';
+import { getClientIp } from '@/lib/demo/demoCrypto';
 
 export async function POST(req: NextRequest) {
   try {
+    const { demoCtx, blockedResponse } = await checkDemoFeatureAccess(req, 'aiProcessing');
+    if (blockedResponse) return blockedResponse;
+
     const body = await req.json();
     const { uploadRecord, vroSelectedDocumentType } = body;
 
@@ -29,6 +35,22 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
+
+    if (demoCtx) {
+      await logDemoAuditEvent({
+        category: 'DEMO_WORKFLOW',
+        action: 'FILE_PROCESSING_INITIATED',
+        description: `Demo user "${demoCtx.account.username}" initiated digitization processing (${vroSelectedDocumentType}).`,
+        actorType: 'DEMO_USER',
+        actorId: demoCtx.account.id,
+        actorName: demoCtx.account.username,
+        targetDemoAccountId: demoCtx.account.id,
+        targetUsername: demoCtx.account.username,
+        sessionId: demoCtx.session.sessionId,
+        ipAddress: getClientIp(req),
+        result: 'SUCCESS',
+      });
+    }
 
     return NextResponse.json({
       success: true,

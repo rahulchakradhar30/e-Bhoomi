@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GroqAIProvider } from '@/lib/digitization/ai/groqAiProvider';
+import { checkDemoFeatureAccess } from '@/lib/demo/demoPipelineHelper';
 
 export async function POST(req: NextRequest) {
   try {
+    const { blockedResponse } = await checkDemoFeatureAccess(req, 'aiProcessing');
+    if (blockedResponse) return blockedResponse;
+
     const body = await req.json();
     const {
       llamaExtractedText,
