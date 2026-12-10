@@ -6,6 +6,11 @@ import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader';
 import { WorkspacePanel } from '@/components/workspace/WorkspacePanel';
 import { EmptyState } from '@/components/workspace/EmptyState';
+import {
+  MiniStatStrip,
+  GradientKpiGrid,
+  KpiDistributionSection,
+} from '@/components/dashboard/NativeDashboardKit';
 import { MapPin, Building2, Users, ShieldCheck, FileText, CheckCircle2, Eye } from 'lucide-react';
 import { APP_CONFIG } from '@/config/appConfig';
 import { getCasesForJurisdiction } from '@/lib/services/digitizationService';
@@ -72,43 +77,55 @@ export default function StateDashboardPage() {
         <span className="font-semibold">CCLA Andhra Pradesh</span>
       </div>
 
-      <div className="summary-cards-grid">
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">DISTRICTS WITH DATA</span>
-            <Building2 className="w-4 h-4 text-navy" />
-          </div>
-          <div className="summary-card-count text-navy">{districtSet.size > 0 ? districtSet.size : 1}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">ACTIVE MANDALS</span>
-            <Building2 className="w-4 h-4 text-blue" />
-          </div>
-          <div className="summary-card-count text-blue">{mandalSet.size}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">COVERED VILLAGES</span>
-            <Building2 className="w-4 h-4 text-navy" />
-          </div>
-          <div className="summary-card-count text-navy">{villageSet.size}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">DIGITIZED ARCHIVE</span>
-            <CheckCircle2 className="w-4 h-4 text-green" />
-          </div>
-          <div className="summary-card-count text-green">{digitizedCount}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">ACTIVE OFFICERS</span>
-            <Users className="w-4 h-4 text-amber" />
-          </div>
-          <div className="summary-card-count text-amber">{officerSet.size}</div>
-        </div>
-      </div>
+      <MiniStatStrip
+        items={[
+          { label: 'Active Districts', value: districtSet.size > 0 ? districtSet.size : 1, icon: <Building2 className="w-5 h-5" />, tint: 'blue' },
+          { label: 'Active Mandals', value: mandalSet.size, icon: <Building2 className="w-5 h-5" />, tint: 'purple' },
+          { label: 'Covered Villages', value: villageSet.size, icon: <MapPin className="w-5 h-5" />, tint: 'teal' },
+          { label: 'Digitized Archive', value: digitizedCount, icon: <CheckCircle2 className="w-5 h-5" />, tint: 'emerald' },
+          { label: 'Active Officers', value: officerSet.size, icon: <Users className="w-5 h-5" />, tint: 'amber' },
+        ]}
+      />
+
+      <GradientKpiGrid
+        sectionTitle="STATE-WIDE DIGITIZATION KPIS"
+        items={[
+          { title: 'TOTAL PARCELS', value: cases.length, subtitle: 'State repository', icon: <FileText className="w-4 h-4" />, theme: 'teal' },
+          { title: 'ACTIVE DISTRICTS', value: districtSet.size > 0 ? districtSet.size : 1, subtitle: 'Pilot enabled', icon: <Building2 className="w-4 h-4" />, theme: 'sky' },
+          { title: 'ACTIVE MANDALS', value: mandalSet.size, subtitle: 'Reporting offices', icon: <Building2 className="w-4 h-4" />, theme: 'indigo' },
+          { title: 'COVERED VILLAGES', value: villageSet.size, subtitle: 'Sachivalayam units', icon: <MapPin className="w-4 h-4" />, theme: 'violet' },
+          { title: 'DIGITIZED ARCHIVE', value: digitizedCount, percentLabel: `${cases.length > 0 ? ((digitizedCount / cases.length) * 100).toFixed(1) : '0.0'}% of total`, icon: <CheckCircle2 className="w-4 h-4" />, theme: 'emerald' },
+          { title: 'ACTIVE OFFICERS', value: officerSet.size, subtitle: 'Field contributors', icon: <Users className="w-4 h-4" />, theme: 'amber' },
+        ]}
+      />
+
+      <KpiDistributionSection
+        subtitle="State-level archive status and administrative coverage."
+        charts={[
+          {
+            title: 'STATE ARCHIVE MIX',
+            slices: [
+              { label: 'Digitized', value: digitizedCount, color: '#16a34a' },
+              { label: 'In Pipeline', value: Math.max(0, cases.length - digitizedCount), color: '#f59e0b' },
+            ],
+          },
+          {
+            title: 'ADMINISTRATIVE UNITS',
+            slices: [
+              { label: 'Districts', value: districtSet.size > 0 ? districtSet.size : 1, color: '#0d9488' },
+              { label: 'Mandals', value: mandalSet.size, color: '#3b82f6' },
+              { label: 'Villages', value: villageSet.size, color: '#6366f1' },
+            ],
+          },
+          {
+            title: 'COMPLETION STATUS',
+            slices: [
+              { label: 'Locked Records', value: digitizedCount, color: '#0d9488' },
+              { label: 'Pending Review', value: Math.max(0, cases.length - digitizedCount), color: '#ef4444' },
+            ],
+          },
+        ]}
+      />
 
       <div className="operational-split-grid">
         <WorkspacePanel

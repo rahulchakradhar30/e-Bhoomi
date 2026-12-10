@@ -6,6 +6,11 @@ import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader';
 import { WorkspacePanel } from '@/components/workspace/WorkspacePanel';
 import { EmptyState } from '@/components/workspace/EmptyState';
+import {
+  MiniStatStrip,
+  GradientKpiGrid,
+  KpiDistributionSection,
+} from '@/components/dashboard/NativeDashboardKit';
 import { MapPin, Building2, Users, FileText, ShieldCheck, CheckCircle2, Eye } from 'lucide-react';
 import { APP_CONFIG } from '@/config/appConfig';
 import { getCasesForJurisdiction } from '@/lib/services/digitizationService';
@@ -82,49 +87,59 @@ export default function RdoDashboardPage() {
         <span className="font-semibold">{APP_CONFIG.activeState}</span>
       </div>
 
-      <div className="summary-cards-grid">
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">ACTIVE MANDALS</span>
-            <Building2 className="w-4 h-4 text-navy" />
-          </div>
-          <div className="summary-card-count text-navy">{genuineMandals.length}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">REPORTING VROs</span>
-            <Users className="w-4 h-4 text-blue" />
-          </div>
-          <div className="summary-card-count text-blue">{vroSet.size}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">DIGITIZED RECORDS</span>
-            <CheckCircle2 className="w-4 h-4 text-green" />
-          </div>
-          <div className="summary-card-count text-green">{approvedCases}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">TOTAL PROCESSED</span>
-            <FileText className="w-4 h-4 text-navy" />
-          </div>
-          <div className="summary-card-count text-navy">{totalCases}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">AUDIT ACCURACY</span>
-            <ShieldCheck className="w-4 h-4 text-green" />
-          </div>
-          <div className="summary-card-count text-green">
-            {cases.length > 0
-              ? `${Math.round(
-                  (cases.reduce((acc, c) => acc + (c.aiConfidenceScore || 0.9), 0) / cases.length) * 100
-                )}%`
-              : '100%'}
-          </div>
-        </div>
-      </div>
+      <MiniStatStrip
+        items={[
+          { label: 'Active Mandals', value: genuineMandals.length, icon: <Building2 className="w-5 h-5" />, tint: 'blue' },
+          { label: 'Reporting VROs', value: vroSet.size, icon: <Users className="w-5 h-5" />, tint: 'purple' },
+          { label: 'Digitized Rate', value: `${totalCases > 0 ? Math.round((approvedCases / totalCases) * 100) : 0}%`, icon: <CheckCircle2 className="w-5 h-5" />, tint: 'emerald' },
+          { label: 'Total Processed', value: totalCases, icon: <FileText className="w-5 h-5" />, tint: 'teal' },
+          {
+            label: 'Audit Accuracy',
+            value: cases.length > 0 ? `${Math.round((cases.reduce((acc, c) => acc + (c.aiConfidenceScore || 0.9), 0) / cases.length) * 100)}%` : '100%',
+            icon: <ShieldCheck className="w-5 h-5" />,
+            tint: 'amber',
+          },
+        ]}
+      />
+
+      <GradientKpiGrid
+        sectionTitle="DIVISIONAL OUTCOME KPIS"
+        items={[
+          { title: 'TOTAL PROCESSED', value: totalCases, subtitle: 'Division wide', icon: <FileText className="w-4 h-4" />, theme: 'teal' },
+          { title: 'ACTIVE MANDALS', value: genuineMandals.length, subtitle: 'Reporting offices', icon: <Building2 className="w-4 h-4" />, theme: 'sky' },
+          { title: 'REPORTING VROs', value: vroSet.size, subtitle: 'Active field officers', icon: <Users className="w-4 h-4" />, theme: 'indigo' },
+          { title: 'DIGITIZED & LOCKED', value: approvedCases, percentLabel: `${totalCases > 0 ? ((approvedCases / totalCases) * 100).toFixed(1) : '0.0'}% of total`, icon: <CheckCircle2 className="w-4 h-4" />, theme: 'emerald' },
+          { title: 'PENDING / REVIEW', value: Math.max(0, totalCases - approvedCases), percentLabel: `${totalCases > 0 ? (((totalCases - approvedCases) / totalCases) * 100).toFixed(1) : '0.0'}% of total`, icon: <ShieldCheck className="w-4 h-4" />, theme: 'amber' },
+        ]}
+      />
+
+      <KpiDistributionSection
+        subtitle="Divisional digitization status and mandal throughput distribution."
+        charts={[
+          {
+            title: 'DIVISIONAL CASE MIX',
+            slices: [
+              { label: 'Digitized', value: approvedCases, color: '#16a34a' },
+              { label: 'In Review / Pending', value: Math.max(0, totalCases - approvedCases), color: '#f59e0b' },
+            ],
+          },
+          {
+            title: 'MANDAL COVERAGE',
+            slices: genuineMandals.slice(0, 5).map((m, idx) => ({
+              label: m.name,
+              value: m.total,
+              color: ['#0d9488', '#3b82f6', '#6366f1', '#f59e0b', '#ec4899'][idx % 5],
+            })),
+          },
+          {
+            title: 'LOCKED VS PENDING',
+            slices: [
+              { label: 'Locked Records', value: approvedCases, color: '#0d9488' },
+              { label: 'Pending Cases', value: Math.max(0, totalCases - approvedCases), color: '#ef4444' },
+            ],
+          },
+        ]}
+      />
 
       <div className="operational-split-grid">
         <WorkspacePanel
@@ -196,7 +211,7 @@ export default function RdoDashboardPage() {
                     </div>
                   </div>
 
-                  <Link href="/rdo/cases" className="dashboard-action-link">
+                  <Link href={`/rdo/cases/${c.caseId}`} className="dashboard-action-link">
                     <Eye className="w-3.5 h-3.5" />
                     <span>Inspect</span>
                   </Link>

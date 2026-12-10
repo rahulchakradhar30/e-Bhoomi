@@ -47,6 +47,7 @@ export const ROLE_NAVIGATION_CONFIG = {
       { label: "Tahsildars / MROs", href: "/rdo/mros", icon: "Users" },
       { label: "Field Officers", href: "/rdo/field-officers", icon: "Users" },
       { label: "Division Cases", href: "/rdo/cases", icon: "FileCheck" },
+      { label: "Notifications", href: "/rdo/notifications", icon: "Bell" },
       { label: "Reports", href: "/rdo/reports", icon: "BarChart3" },
       { label: "Audit Log", href: "/rdo/audit", icon: "History" }
     ]
@@ -61,6 +62,7 @@ export const ROLE_NAVIGATION_CONFIG = {
       { label: "MRO / Tahsildars", href: "/district/mros", icon: "Users" },
       { label: "Field Officers", href: "/district/field-officers", icon: "Users" },
       { label: "District Records", href: "/district/records", icon: "FileText" },
+      { label: "Notifications", href: "/district/notifications", icon: "Bell" },
       { label: "Reports", href: "/district/reports", icon: "BarChart3" },
       { label: "Audit Log", href: "/district/audit", icon: "History" }
     ]

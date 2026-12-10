@@ -72,7 +72,7 @@ export default function TransferOfficerPage() {
         newDistrictId: districtCode,
         newMandalId: subdistrictCode || undefined,
         newSachivalayamId: sachivalayamCode || undefined,
-        isDeputation
+        isDeputation,
       };
 
       const res = await fetch('/api/admin/officers/transfer', {

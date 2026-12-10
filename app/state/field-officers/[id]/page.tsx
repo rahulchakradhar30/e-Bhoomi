@@ -1,30 +1,23 @@
 import React from 'react';
 import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader';
-import { SubordinateWorkspaceViewer } from '@/components/workspace/SubordinateWorkspaceViewer';
-import { EmptyState } from '@/components/workspace/EmptyState';
+import { OfficerHierarchyDetailView } from '@/components/officers/OfficerHierarchyDetailView';
 
 export default function StateFieldOfficerDetailViewPage() {
   return (
-    <div>
+    <div className="space-y-4">
       <Breadcrumbs
         items={[
           { label: 'State Workspace', href: '/state/dashboard' },
           { label: 'Field Officers', href: '/state/field-officers' },
-          { label: 'Field Officer Subordinate Inspection' }
+          { label: 'Officer Profile & Work History' },
         ]}
       />
-      <WorkspaceHeader title="SUBORDINATE FIELD OFFICER WORKSPACE INSPECTION" subtitle="View-Only Administrative Inspection Mode for State Authority" />
-      <SubordinateWorkspaceViewer
-        subordinateTitle="Village Revenue Office Workspace"
-        subordinateJurisdiction="Village Revenue Office"
-        viewerRole="State Land Records Commissioner"
-      >
-        <EmptyState
-          title="Field Officer Activity Stream"
-          description="Subordinate workspace view active in statutory inspection mode."
-        />
-      </SubordinateWorkspaceViewer>
+      <WorkspaceHeader
+        title="FIELD OFFICER PROFILE & WORK HISTORY"
+        subtitle="State Authority Inspection — Present Posting & Transfer Timeline"
+      />
+      <OfficerHierarchyDetailView portalPrefix="/state" />
     </div>
   );
 }

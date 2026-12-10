@@ -7,6 +7,11 @@ import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader';
 import { WorkspacePanel } from '@/components/workspace/WorkspacePanel';
 import { EmptyState } from '@/components/workspace/EmptyState';
 import {
+  MiniStatStrip,
+  GradientKpiGrid,
+  KpiDistributionSection,
+} from '@/components/dashboard/NativeDashboardKit';
+import {
   FileUp,
   ShieldCheck,
   FileText,
@@ -57,15 +62,20 @@ export default function OfficerDashboardPage() {
     fetchCases();
   }, [officerId, isDemoUser, authLoading]);
 
+  const totalCases = cases.length;
   const totalSubmitted = cases.filter((c) => c.workflowStatus !== 'DRAFT').length;
   const aiProcessed = cases.filter((c) => c.workflowStatus !== 'DRAFT').length;
   const pendingReview = cases.filter(
     (c) => c.workflowStatus === 'PENDING_HIGHER_REVIEW' || c.workflowStatus === 'PENDING_VRO_REVIEW'
   ).length;
+  const correctionsCount = cases.filter((c) => c.workflowStatus === 'CORRECTION_REQUIRED').length;
   const fieldVerificationCount = cases.filter((c) => c.fieldVerification?.photos?.length).length;
   const approvedCount = cases.filter(
     (c) => c.workflowStatus === 'DIGITIZED' || c.workflowStatus === 'FINAL_SUBMITTED'
   ).length;
+  const draftCount = totalCases - totalSubmitted;
+  const completionPct = totalCases > 0 ? Math.round((approvedCount / totalCases) * 100) : 0;
+  const pctOf = (n: number) => (totalCases > 0 ? `${((n / totalCases) * 100).toFixed(1)}% of total` : '0.0% of total');
 
   // Genuine active jurisdiction details from cases or officer profile
   const sampleCase = cases.find((c) => c.extractedData?.villageName?.value || c.extractedData?.mandalName?.value);
@@ -123,44 +133,57 @@ export default function OfficerDashboardPage() {
         )}
       </div>
 
-      {/* Summary KPI Cards */}
-      <div className="summary-cards-grid">
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">TOTAL SUBMITTED</span>
-            <FileText className="w-4 h-4 text-navy" />
-          </div>
-          <div className="summary-card-count text-navy">{totalSubmitted}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">AI PROCESSED</span>
-            <ShieldCheck className="w-4 h-4 text-blue" />
-          </div>
-          <div className="summary-card-count text-blue">{aiProcessed}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">PENDING REVIEW</span>
-            <Clock className="w-4 h-4 text-amber" />
-          </div>
-          <div className="summary-card-count text-amber">{pendingReview}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">FIELD VERIFICATION</span>
-            <MapPin className="w-4 h-4 text-navy" />
-          </div>
-          <div className="summary-card-count text-navy">{fieldVerificationCount}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">APPROVED & DIGITIZED</span>
-            <CheckCircle2 className="w-4 h-4 text-green" />
-          </div>
-          <div className="summary-card-count text-green">{approvedCount}</div>
-        </div>
-      </div>
+      <MiniStatStrip
+        items={[
+          { label: 'Total Cases', value: totalCases, icon: <FileText className="w-5 h-5" />, tint: 'blue' },
+          { label: 'Completion Rate', value: `${completionPct}%`, icon: <CheckCircle2 className="w-5 h-5" />, tint: 'emerald' },
+          { label: 'Pending Review', value: pendingReview, icon: <Clock className="w-5 h-5" />, tint: 'amber' },
+          { label: 'Field Verified', value: fieldVerificationCount, icon: <Camera className="w-5 h-5" />, tint: 'teal' },
+          { label: 'Corrections', value: correctionsCount, icon: <ShieldCheck className="w-5 h-5" />, tint: 'rose' },
+        ]}
+      />
+
+      <GradientKpiGrid
+        sectionTitle="DIGITIZATION OUTCOME KPIS"
+        items={[
+          { title: 'TOTAL CASES', value: totalCases, subtitle: 'Assigned jurisdiction', icon: <Layers className="w-4 h-4" />, theme: 'teal' },
+          { title: 'SUBMITTED', value: totalSubmitted, percentLabel: pctOf(totalSubmitted), icon: <FileUp className="w-4 h-4" />, theme: 'sky' },
+          { title: 'AI PROCESSED', value: aiProcessed, percentLabel: pctOf(aiProcessed), icon: <ShieldCheck className="w-4 h-4" />, theme: 'indigo' },
+          { title: 'PENDING REVIEW', value: pendingReview, percentLabel: pctOf(pendingReview), icon: <Clock className="w-4 h-4" />, theme: 'amber' },
+          { title: 'FIELD VERIFIED', value: fieldVerificationCount, percentLabel: pctOf(fieldVerificationCount), icon: <MapPin className="w-4 h-4" />, theme: 'violet' },
+          { title: 'APPROVED', value: approvedCount, percentLabel: pctOf(approvedCount), icon: <CheckCircle2 className="w-4 h-4" />, theme: 'emerald' },
+          { title: 'CORRECTIONS', value: correctionsCount, percentLabel: pctOf(correctionsCount), icon: <FileText className="w-4 h-4" />, theme: 'coral' },
+        ]}
+      />
+
+      <KpiDistributionSection
+        subtitle="Breakdown of digitization case status and verification coverage."
+        charts={[
+          {
+            title: 'ALL CASE MIX',
+            slices: [
+              { label: 'Approved', value: approvedCount, color: '#16a34a' },
+              { label: 'Pending Review', value: pendingReview, color: '#f59e0b' },
+              { label: 'Corrections', value: correctionsCount, color: '#ef4444' },
+              { label: 'Drafts', value: draftCount, color: '#6366f1' },
+            ],
+          },
+          {
+            title: 'APPROVED VS PENDING',
+            slices: [
+              { label: 'Approved', value: approvedCount, color: '#16a34a' },
+              { label: 'Pending / Corrections', value: pendingReview + correctionsCount, color: '#f97316' },
+            ],
+          },
+          {
+            title: 'FIELD VERIFICATION',
+            slices: [
+              { label: 'Geo-Tagged', value: fieldVerificationCount, color: '#0d9488' },
+              { label: 'Awaiting Geo-Tag', value: Math.max(0, totalCases - fieldVerificationCount), color: '#3b82f6' },
+            ],
+          },
+        ]}
+      />
 
       {/* Split Operational Panels */}
       <div className="operational-split-grid">

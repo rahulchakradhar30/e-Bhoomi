@@ -23,9 +23,11 @@ export async function POST(request: NextRequest) {
     const {
       officerId,
       newDistrictId,
+      newRevenueDivisionId,
       newMandalId,
       newSachivalayamId,
       isDeputation,
+      remarks,
     } = body;
 
     if (!officerId || !newDistrictId) {
@@ -65,24 +67,79 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4. Update Officer Record
+    // 4. Snapshot previous posting & work done in that jurisdiction before updating
     const now = new Date().toISOString();
+    const prevDistrictId = officerData.districtId || '';
+    const prevDivisionId = officerData.revenueDivisionId || undefined;
+    const prevMandalId = officerData.mandalId || officerData.mandalOrTalukId || undefined;
+    const prevSachivalayamId = officerData.sachivalayamId || undefined;
+
+    let casesCompletedCount = 0;
+    let casesDigitizedCount = 0;
+    try {
+      const caseSnap = await adminDb
+        .collection('digitizationCases')
+        .where('assignedOfficerId', '==', officerId)
+        .get();
+
+      caseSnap.docs.forEach((docSnap) => {
+        const c = docSnap.data();
+        const sameMandal = !prevMandalId || c.mandalOrTalukId === prevMandalId || c.mandalId === prevMandalId;
+        const sameVillage = !prevSachivalayamId || c.sachivalayamId === prevSachivalayamId || c.villageId === prevSachivalayamId;
+        if (sameMandal && sameVillage) {
+          if (c.workflowStatus !== 'DRAFT') casesCompletedCount += 1;
+          if (['DIGITIZED', 'APPROVED', 'FINAL_SUBMITTED'].includes(c.workflowStatus)) {
+            casesDigitizedCount += 1;
+          }
+        }
+      });
+    } catch {
+      // Non-fatal if case index is empty
+    }
+
+    const existingHistory = Array.isArray(officerData.postingHistory)
+      ? officerData.postingHistory
+      : [];
+
+    const historyEntry = {
+      postingId: `POST-${Date.now()}`,
+      districtId: prevDistrictId,
+      ...(prevDivisionId ? { revenueDivisionId: prevDivisionId } : {}),
+      ...(prevMandalId ? { mandalId: prevMandalId } : {}),
+      ...(prevSachivalayamId ? { sachivalayamId: prevSachivalayamId } : {}),
+      postingType: officerData.isDeputation ? 'DEPUTATION' : 'REGULAR',
+      fromDate: officerData.transferredAt || officerData.createdAt || now,
+      toDate: now,
+      casesCompletedCount,
+      casesDigitizedCount,
+      ...(remarks ? { remarks: String(remarks) } : {}),
+    };
+
     const updatePayload: any = {
       districtId: newDistrictId,
       updatedAt: now,
       transferredAt: now,
+      isDeputation: Boolean(isDeputation),
+      postingStatus: isDeputation ? 'DEPUTATION' : 'TRANSFERRED',
+      postingHistory: [...existingHistory, historyEntry],
     };
-    
-    if (newMandalId) updatePayload.mandalId = newMandalId;
-    else if (['MRO', 'TAHSILDAR_MRO', 'FIELD_VRO', 'FIELD_OFFICER'].includes(targetRole)) updatePayload.mandalId = null;
 
-    if (newSachivalayamId) updatePayload.sachivalayamId = newSachivalayamId;
-    else if (['FIELD_VRO', 'FIELD_OFFICER'].includes(targetRole)) updatePayload.sachivalayamId = null;
+    if (newRevenueDivisionId) {
+      updatePayload.revenueDivisionId = newRevenueDivisionId;
+    }
 
-    if (isDeputation) {
-      updatePayload.isDeputation = true;
-    } else {
-      updatePayload.isDeputation = false;
+    if (newMandalId) {
+      updatePayload.mandalId = newMandalId;
+      updatePayload.mandalOrTalukId = newMandalId;
+    } else if (['MRO', 'TAHSILDAR_MRO', 'TAHSILDAR', 'FIELD_VRO', 'FIELD_OFFICER', 'FIELD_VA'].includes(targetRole)) {
+      updatePayload.mandalId = null;
+      updatePayload.mandalOrTalukId = null;
+    }
+
+    if (newSachivalayamId) {
+      updatePayload.sachivalayamId = newSachivalayamId;
+    } else if (['FIELD_VRO', 'FIELD_OFFICER', 'FIELD_VA'].includes(targetRole)) {
+      updatePayload.sachivalayamId = null;
     }
 
     const batch = adminDb.batch();

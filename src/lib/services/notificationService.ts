@@ -20,7 +20,15 @@ export async function getPublishedNotifications(): Promise<NotificationDocument[
     orderBy('publishedAt', 'desc')
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as NotificationDocument);
+  return snap.docs.map((d) => {
+    const data = d.data() as NotificationDocument;
+    // Strip internal approval reasoning from public feed
+    const { approvalReason, approvedBy, approvedByRole, rejectedBy, rejectionReason, ...publicData } = data;
+    return {
+      ...publicData,
+      body: publicData.body || publicData.description || '',
+    };
+  });
 }
 
 export async function publishNotification(

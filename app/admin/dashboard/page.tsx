@@ -1,15 +1,37 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader';
 import { WorkspacePanel } from '@/components/workspace/WorkspacePanel';
-import { EmptyState } from '@/components/workspace/EmptyState';
+import {
+  MiniStatStrip,
+  GradientKpiGrid,
+  KpiDistributionSection,
+} from '@/components/dashboard/NativeDashboardKit';
 import { ShieldCheck, UserPlus, Database, Lock, Users, Layers, CheckCircle2, Server, Key } from 'lucide-react';
 import { APP_CONFIG } from '@/config/appConfig';
+import { getAllOfficers } from '@/lib/services/officerService';
+import { OfficerProfile } from '@/types/officer';
 
 export default function AdminDashboardPage() {
+  const [officers, setOfficers] = useState<OfficerProfile[]>([]);
+
+  useEffect(() => {
+    getAllOfficers()
+      .then((list) => setOfficers(list))
+      .catch(() => setOfficers([]));
+  }, []);
+
+  const totalOfficers = officers.length;
+  const activeOfficers = officers.filter((o) => o.accountStatus === 'ACTIVE').length;
+  const suspendedOfficers = Math.max(0, totalOfficers - activeOfficers);
+  const vroCount = officers.filter((o) => ['FIELD_VRO', 'FIELD_OFFICER', 'FIELD_VA'].includes(o.roleId)).length;
+  const mroCount = officers.filter((o) => ['TAHSILDAR_MRO', 'TAHSILDAR', 'MRO'].includes(o.roleId)).length;
+  const rdoCount = officers.filter((o) => ['RDO_OFFICER', 'RDO', 'AC_OFFICER'].includes(o.roleId)).length;
+  const districtCount = officers.filter((o) => ['DISTRICT_COLLECTOR', 'DISTRICT_ADMIN', 'DISTRICT_DEPUTY_COMMISSIONER'].includes(o.roleId)).length;
+  const activePct = totalOfficers > 0 ? Math.round((activeOfficers / totalOfficers) * 100) : 100;
   return (
     <div className="space-y-4">
       <Breadcrumbs items={[{ label: 'System Admin Console', href: '/admin/dashboard' }, { label: 'Dashboard' }]} />
@@ -37,43 +59,56 @@ export default function AdminDashboardPage() {
         <span className="font-semibold">Production Status: ACTIVE</span>
       </div>
 
-      <div className="summary-cards-grid">
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">MASTER LGD DATASET</span>
-            <Database className="w-4 h-4 text-navy" />
-          </div>
-          <div className="summary-card-count text-navy">1</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">OFFICER ROLES</span>
-            <Users className="w-4 h-4 text-blue" />
-          </div>
-          <div className="summary-card-count text-blue">6</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">JURISDICTIONS</span>
-            <Layers className="w-4 h-4 text-amber" />
-          </div>
-          <div className="summary-card-count text-amber">21</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">AI ENGINE STATUS</span>
-            <ShieldCheck className="w-4 h-4 text-green" />
-          </div>
-          <div className="summary-card-count text-green">ONLINE</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">SECURITY ENCRYPTION</span>
-            <Lock className="w-4 h-4 text-green" />
-          </div>
-          <div className="summary-card-count text-green">AES-256</div>
-        </div>
-      </div>
+      <MiniStatStrip
+        items={[
+          { label: 'Total Officers', value: totalOfficers, icon: <Users className="w-5 h-5" />, tint: 'blue' },
+          { label: 'Active Accounts', value: `${activePct}%`, icon: <CheckCircle2 className="w-5 h-5" />, tint: 'emerald' },
+          { label: 'Officer Roles', value: 6, icon: <ShieldCheck className="w-5 h-5" />, tint: 'purple' },
+          { label: 'Jurisdictions', value: 21, icon: <Layers className="w-5 h-5" />, tint: 'amber' },
+          { label: 'Security Mode', value: 'AES-256', icon: <Lock className="w-5 h-5" />, tint: 'teal' },
+        ]}
+      />
+
+      <GradientKpiGrid
+        sectionTitle="SYSTEM ADMINISTRATION KPIS"
+        items={[
+          { title: 'TOTAL OFFICERS', value: totalOfficers, subtitle: 'Provisioned directory', icon: <Users className="w-4 h-4" />, theme: 'teal' },
+          { title: 'ACTIVE ACCOUNTS', value: activeOfficers, subtitle: `${activePct}% active`, icon: <CheckCircle2 className="w-4 h-4" />, theme: 'emerald' },
+          { title: 'FIELD OFFICERS', value: vroCount, subtitle: 'Village level', icon: <Users className="w-4 h-4" />, theme: 'sky' },
+          { title: 'MRO / TAHSILDARS', value: mroCount, subtitle: 'Mandal level', icon: <Users className="w-4 h-4" />, theme: 'indigo' },
+          { title: 'RDO & COLLECTORS', value: rdoCount + districtCount, subtitle: 'Division & District', icon: <Layers className="w-4 h-4" />, theme: 'violet' },
+          { title: 'INACTIVE / SUSPENDED', value: suspendedOfficers, subtitle: 'Restricted accounts', icon: <Lock className="w-4 h-4" />, theme: 'coral' },
+        ]}
+      />
+
+      <KpiDistributionSection
+        subtitle="Officer role distribution, account status, and infrastructure health."
+        charts={[
+          {
+            title: 'OFFICER ROLE MIX',
+            slices: [
+              { label: 'Field Officers', value: vroCount, color: '#0d9488' },
+              { label: 'MROs', value: mroCount, color: '#3b82f6' },
+              { label: 'RDOs', value: rdoCount, color: '#6366f1' },
+              { label: 'District', value: districtCount, color: '#ec4899' },
+            ],
+          },
+          {
+            title: 'ACCOUNT STATUS',
+            slices: [
+              { label: 'Active', value: activeOfficers, color: '#16a34a' },
+              { label: 'Inactive', value: suspendedOfficers, color: '#ef4444' },
+            ],
+          },
+          {
+            title: 'MASTER LGD COVERAGE',
+            slices: [
+              { label: 'Active State', value: 1, color: '#0d9488' },
+              { label: 'Jurisdictions', value: 21, color: '#38bdf8' },
+            ],
+          },
+        ]}
+      />
 
       <div className="operational-split-grid">
         <WorkspacePanel

@@ -6,6 +6,11 @@ import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader';
 import { WorkspacePanel } from '@/components/workspace/WorkspacePanel';
 import { EmptyState } from '@/components/workspace/EmptyState';
+import {
+  MiniStatStrip,
+  GradientKpiGrid,
+  KpiDistributionSection,
+} from '@/components/dashboard/NativeDashboardKit';
 import { MapPin, Building2, Users, FileText, ShieldCheck, CheckCircle2, Eye, Layers } from 'lucide-react';
 import { APP_CONFIG } from '@/config/appConfig';
 import { getCasesForJurisdiction } from '@/lib/services/digitizationService';
@@ -86,43 +91,54 @@ export default function DistrictDashboardPage() {
         <span className="font-semibold">{APP_CONFIG.activeState}</span>
       </div>
 
-      <div className="summary-cards-grid">
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">MANDALS WITH DATA</span>
-            <Building2 className="w-4 h-4 text-navy" />
-          </div>
-          <div className="summary-card-count text-navy">{genuineMandals.length}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">FIELD OFFICERS ACTIVE</span>
-            <Users className="w-4 h-4 text-blue" />
-          </div>
-          <div className="summary-card-count text-blue">{officerSet.size}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">DIGITIZED PARCELS</span>
-            <CheckCircle2 className="w-4 h-4 text-green" />
-          </div>
-          <div className="summary-card-count text-green">{digitizedCount}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">TOTAL REPOSITORIES</span>
-            <FileText className="w-4 h-4 text-navy" />
-          </div>
-          <div className="summary-card-count text-navy">{cases.length}</div>
-        </div>
-        <div className="summary-card-item">
-          <div className="summary-card-top">
-            <span className="summary-card-title">AI ACCURACY RATE</span>
-            <ShieldCheck className="w-4 h-4 text-green" />
-          </div>
-          <div className="summary-card-count text-green">{avgAccuracy}%</div>
-        </div>
-      </div>
+      <MiniStatStrip
+        items={[
+          { label: 'Active Mandals', value: genuineMandals.length, icon: <Building2 className="w-5 h-5" />, tint: 'blue' },
+          { label: 'Field Officers', value: officerSet.size, icon: <Users className="w-5 h-5" />, tint: 'purple' },
+          { label: 'Digitized Parcels', value: digitizedCount, icon: <CheckCircle2 className="w-5 h-5" />, tint: 'emerald' },
+          { label: 'Total Cases', value: cases.length, icon: <FileText className="w-5 h-5" />, tint: 'teal' },
+          { label: 'AI Accuracy', value: `${avgAccuracy}%`, icon: <ShieldCheck className="w-5 h-5" />, tint: 'amber' },
+        ]}
+      />
+
+      <GradientKpiGrid
+        sectionTitle="DISTRICT LAND RECORD KPIS"
+        items={[
+          { title: 'TOTAL REPOSITORIES', value: cases.length, subtitle: 'District wide', icon: <FileText className="w-4 h-4" />, theme: 'teal' },
+          { title: 'ACTIVE MANDALS', value: genuineMandals.length, subtitle: 'Reporting offices', icon: <Building2 className="w-4 h-4" />, theme: 'sky' },
+          { title: 'FIELD OFFICERS', value: officerSet.size, subtitle: 'Active contributors', icon: <Users className="w-4 h-4" />, theme: 'indigo' },
+          { title: 'DIGITIZED PARCELS', value: digitizedCount, percentLabel: `${cases.length > 0 ? ((digitizedCount / cases.length) * 100).toFixed(1) : '0.0'}% of total`, icon: <CheckCircle2 className="w-4 h-4" />, theme: 'emerald' },
+          { title: 'PENDING REVIEW', value: Math.max(0, cases.length - digitizedCount), percentLabel: `${cases.length > 0 ? (((cases.length - digitizedCount) / cases.length) * 100).toFixed(1) : '0.0'}% of total`, icon: <ShieldCheck className="w-4 h-4" />, theme: 'amber' },
+        ]}
+      />
+
+      <KpiDistributionSection
+        subtitle="District digitization status and mandal throughput distribution."
+        charts={[
+          {
+            title: 'DISTRICT CASE MIX',
+            slices: [
+              { label: 'Digitized', value: digitizedCount, color: '#16a34a' },
+              { label: 'Pending / Review', value: Math.max(0, cases.length - digitizedCount), color: '#f59e0b' },
+            ],
+          },
+          {
+            title: 'MANDAL SHARE',
+            slices: genuineMandals.slice(0, 5).map((m, idx) => ({
+              label: m.name,
+              value: m.total,
+              color: ['#0d9488', '#3b82f6', '#6366f1', '#f59e0b', '#ec4899'][idx % 5],
+            })),
+          },
+          {
+            title: 'VERIFICATION RATE',
+            slices: [
+              { label: 'Verified & Locked', value: digitizedCount, color: '#0d9488' },
+              { label: 'In Pipeline', value: Math.max(0, cases.length - digitizedCount), color: '#38bdf8' },
+            ],
+          },
+        ]}
+      />
 
       <div className="operational-split-grid">
         <WorkspacePanel
@@ -194,7 +210,7 @@ export default function DistrictDashboardPage() {
                     </div>
                   </div>
 
-                  <Link href="/district/records" className="dashboard-action-link">
+                  <Link href={`/district/cases/${c.caseId}`} className="dashboard-action-link">
                     <Eye className="w-3.5 h-3.5" />
                     <span>Inspect</span>
                   </Link>

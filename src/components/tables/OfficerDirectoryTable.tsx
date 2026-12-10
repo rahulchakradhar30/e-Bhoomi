@@ -6,6 +6,13 @@ import { usePathname } from 'next/navigation';
 import { EmptyState } from '../workspace/EmptyState';
 import { Users, Search, Download, ArrowUpDown, Loader2, X } from 'lucide-react';
 import { getAllOfficers } from '@/lib/services/officerService';
+import { getCasesForJurisdiction } from '@/lib/services/digitizationService';
+import { useCurrentUser } from '@/context/AuthContext';
+import {
+  getHierarchyRank,
+  isOfficerInSubordinateScope,
+  resolvePostingLabels,
+} from '@/lib/utils/hierarchyHelpers';
 import { OfficerProfile } from '@/types/officer';
 import * as XLSX from 'xlsx';
 
@@ -39,14 +46,16 @@ const CATEGORY_ROLE_GROUPS: Record<string, string[]> = {
 
 export const OfficerDirectoryTable: React.FC = () => {
   const pathname = usePathname() || '';
+  const { role: viewerRole, officerProfile: viewerProfile } = useCurrentUser();
   const [officers, setOfficers] = useState<OfficerProfile[]>([]);
+  const [workStats, setWorkStats] = useState<Record<string, { total: number; digitized: number }>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(() => getDefaultCategory(pathname));
-  const [sortField, setSortField] = useState<'name' | 'districtId' | 'createdAt'>('createdAt');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [sortField, setSortField] = useState<'hierarchy' | 'name' | 'districtId' | 'createdAt'>('hierarchy');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   // Excel Export Modal State
   const [showExportModal, setShowExportModal] = useState(false);
@@ -62,31 +71,58 @@ export const OfficerDirectoryTable: React.FC = () => {
   });
 
   useEffect(() => {
-    getAllOfficers()
-      .then(data => setOfficers(data))
+    Promise.all([
+      getAllOfficers(),
+      getCasesForJurisdiction().catch(() => []),
+    ])
+      .then(([data, cases]) => {
+        setOfficers(data);
+        const stats: Record<string, { total: number; digitized: number }> = {};
+        cases.forEach((c) => {
+          const id = c.assignedOfficer || c.createdBy;
+          if (!id) return;
+          if (!stats[id]) stats[id] = { total: 0, digitized: 0 };
+          if (c.workflowStatus !== 'DRAFT') stats[id].total += 1;
+          if (['DIGITIZED', 'FINAL_SUBMITTED'].includes(c.workflowStatus)) {
+            stats[id].digitized += 1;
+          }
+        });
+        setWorkStats(stats);
+      })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
   const filteredOfficers = useMemo(() => {
     return officers.filter(o => {
-      // Type assertion added because loginId might be missing in older records
-      const loginId = (o as any).loginId || '';
+      if (!isOfficerInSubordinateScope(viewerRole, viewerProfile, o)) {
+        return false;
+      }
+      const loginId = o.loginId || '';
+      const posting = resolvePostingLabels(o);
       const matchSearch = (o.name?.toLowerCase() || '').includes(search.toLowerCase()) ||
                           loginId.toLowerCase().includes(search.toLowerCase()) ||
-                          (o.districtId?.toLowerCase() || '').includes(search.toLowerCase());
+                          (o.districtId?.toLowerCase() || '').includes(search.toLowerCase()) ||
+                          posting.districtName.toLowerCase().includes(search.toLowerCase()) ||
+                          posting.mandalName.toLowerCase().includes(search.toLowerCase()) ||
+                          posting.villageName.toLowerCase().includes(search.toLowerCase());
       const allowedGroup = CATEGORY_ROLE_GROUPS[category];
       const matchCategory = category === 'ALL' || (allowedGroup ? allowedGroup.includes(o.roleId) : o.roleId === category);
       return matchSearch && matchCategory;
     }).sort((a, b) => {
-      let valA = String(a[sortField] || '');
-      let valB = String(b[sortField] || '');
+      if (sortField === 'hierarchy') {
+        const rankDiff = getHierarchyRank(a.roleId) - getHierarchyRank(b.roleId);
+        if (rankDiff !== 0) return sortOrder === 'asc' ? rankDiff : -rankDiff;
+        return (a.name || '').localeCompare(b.name || '');
+      }
+      const valA = String((a as any)[sortField] || '');
+      const valB = String((b as any)[sortField] || '');
       if (sortOrder === 'desc') {
         return valB.localeCompare(valA);
       }
       return valA.localeCompare(valB);
     });
-  }, [officers, search, category, sortField, sortOrder]);
+  }, [officers, viewerRole, viewerProfile, search, category, sortField, sortOrder]);
 
   const toggleSort = (field: 'name' | 'districtId' | 'createdAt') => {
     if (sortField === field) {
@@ -186,42 +222,53 @@ export const OfficerDirectoryTable: React.FC = () => {
               </th>
               <th>Designation & Role</th>
               <th onClick={() => toggleSort('districtId')} style={{ cursor: 'pointer' }}>
-                Working Place <ArrowUpDown className="w-3 h-3 inline ml-1" />
+                Present Posting <ArrowUpDown className="w-3 h-3 inline ml-1" />
               </th>
-              <th>Contact Info</th>
-              <th>Status</th>
+              <th>Work Done</th>
+              <th>Posting Status</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {filteredOfficers.map(officer => {
-              const loginId = (officer as any).loginId || officer.officerId;
+              const loginId = officer.loginId || officer.officerId;
+              const posting = resolvePostingLabels(officer);
+              const stats = workStats[officer.officerId] || { total: 0, digitized: 0 };
+              const postingBadge = officer.isDeputation
+                ? { label: 'ON DEPUTATION', bg: '#fef3c7', color: '#92400e' }
+                : officer.postingStatus === 'TRANSFERRED'
+                ? { label: 'TRANSFERRED', bg: '#e0f2fe', color: '#075985' }
+                : { label: officer.accountStatus, bg: officer.accountStatus === 'ACTIVE' ? '#dcfce7' : '#fee2e2', color: officer.accountStatus === 'ACTIVE' ? '#166534' : '#991b1b' };
+
               return (
                 <tr key={officer.officerId}>
                   <td>
                     <div style={{ fontWeight: 600, color: '#1e293b' }}>{officer.name}</div>
                     <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{loginId}</div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{officer.officialEmail}</div>
                   </td>
                   <td>
                     <div>{officer.designation}</div>
                     <span className="case-badge" style={{ backgroundColor: '#e2e8f0', color: '#334155', marginTop: 4 }}>
-                      {officer.roleId.replace('_', ' ')}
+                      {officer.roleId.replace(/_/g, ' ')}
                     </span>
                   </td>
                   <td>
-                    <div>District LGD: {officer.districtId}</div>
-                    {(officer as any).mandalId && <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Mandal: {(officer as any).mandalId}</div>}
+                    <div style={{ fontWeight: 600, color: '#0f172a' }}>{posting.districtName}</div>
+                    {posting.mandalName && (
+                      <div style={{ fontSize: '0.8rem', color: '#475569' }}>Mandal: {posting.mandalName}</div>
+                    )}
+                    {posting.villageName && (
+                      <div style={{ fontSize: '0.78rem', color: '#0369a1' }}>Village: {posting.villageName}</div>
+                    )}
                   </td>
-                  <td style={{ fontSize: '0.85rem' }}>
-                    <div>{officer.officialEmail}</div>
-                    <div style={{ color: '#64748b' }}>{officer.officialMobile}</div>
+                  <td style={{ fontSize: '0.82rem' }}>
+                    <div style={{ fontWeight: 700, color: '#0f172a' }}>{stats.total} Cases</div>
+                    <div style={{ color: '#15803d', fontWeight: 600 }}>{stats.digitized} Digitized</div>
                   </td>
                   <td>
-                    <span className="case-badge" style={{ 
-                      backgroundColor: officer.accountStatus === 'ACTIVE' ? '#dcfce7' : '#fee2e2', 
-                      color: officer.accountStatus === 'ACTIVE' ? '#166534' : '#991b1b' 
-                    }}>
-                      {officer.accountStatus}
+                    <span className="case-badge" style={{ backgroundColor: postingBadge.bg, color: postingBadge.color }}>
+                      {postingBadge.label}
                     </span>
                   </td>
                   <td>
