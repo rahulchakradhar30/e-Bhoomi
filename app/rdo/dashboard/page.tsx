@@ -196,7 +196,7 @@ export default function RdoDashboardPage() {
                     </div>
                   </div>
 
-                  <Link href={`/officer/history/${c.caseId}`} className="dashboard-action-link">
+                  <Link href="/rdo/cases" className="dashboard-action-link">
                     <Eye className="w-3.5 h-3.5" />
                     <span>Inspect</span>
                   </Link>

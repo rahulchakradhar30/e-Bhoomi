@@ -50,17 +50,23 @@ export const generateOfficerLoginId = (
  */
 export const resolveDashboardRoute = (userRole?: UserRole | string): string => {
   switch (userRole) {
+    case 'SYSTEM_ADMIN':
+      return '/admin/dashboard';
     case 'STATE_ADMIN':
       return '/state/dashboard';
+    case 'DISTRICT_ADMIN':
     case 'DISTRICT_COLLECTOR':
     case 'DISTRICT_DEPUTY_COMMISSIONER':
       return '/district/dashboard';
+    case 'RDO':
     case 'RDO_OFFICER':
     case 'AC_OFFICER':
       return '/rdo/dashboard';
+    case 'MRO':
     case 'TAHSILDAR_MRO':
     case 'TAHSILDAR':
       return '/mro/dashboard';
+    case 'FIELD_OFFICER':
     case 'FIELD_VRO':
     case 'FIELD_VA':
       return '/officer/dashboard';

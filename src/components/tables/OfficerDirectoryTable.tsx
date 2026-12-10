@@ -2,19 +2,49 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { EmptyState } from '../workspace/EmptyState';
 import { Users, Search, Download, ArrowUpDown, Loader2, X } from 'lucide-react';
 import { getAllOfficers } from '@/lib/services/officerService';
 import { OfficerProfile } from '@/types/officer';
 import * as XLSX from 'xlsx';
 
+function getOfficerDetailHref(pathname: string, officerId: string): string {
+  if (pathname.startsWith('/mro/field-officers')) return `/mro/field-officers/${officerId}`;
+  if (pathname.startsWith('/rdo/field-officers')) return `/rdo/field-officers/${officerId}`;
+  if (pathname.startsWith('/rdo/mros')) return `/rdo/mros/${officerId}`;
+  if (pathname.startsWith('/district/field-officers')) return `/district/field-officers/${officerId}`;
+  if (pathname.startsWith('/district/mros')) return `/district/mros/${officerId}`;
+  if (pathname.startsWith('/state/field-officers')) return `/state/field-officers/${officerId}`;
+  if (pathname.startsWith('/state/mros')) return `/state/mros/${officerId}`;
+  if (pathname.startsWith('/state/rdo')) return `/state/districts/${officerId}`;
+  return `/admin/officers/${officerId}`;
+}
+
+function getDefaultCategory(pathname: string): string {
+  if (pathname.includes('/field-officers')) return 'FIELD_VRO';
+  if (pathname.includes('/mros')) return 'TAHSILDAR_MRO';
+  if (pathname.startsWith('/state/rdo')) return 'RDO_OFFICER';
+  return 'ALL';
+}
+
+const CATEGORY_ROLE_GROUPS: Record<string, string[]> = {
+  FIELD_VRO: ['FIELD_VRO', 'FIELD_OFFICER', 'FIELD_VA'],
+  TAHSILDAR_MRO: ['TAHSILDAR_MRO', 'TAHSILDAR', 'MRO'],
+  RDO_OFFICER: ['RDO_OFFICER', 'RDO', 'AC_OFFICER'],
+  DISTRICT_COLLECTOR: ['DISTRICT_COLLECTOR', 'DISTRICT_ADMIN', 'DISTRICT_DEPUTY_COMMISSIONER'],
+  STATE_ADMIN: ['STATE_ADMIN'],
+  SYSTEM_ADMIN: ['SYSTEM_ADMIN'],
+};
+
 export const OfficerDirectoryTable: React.FC = () => {
+  const pathname = usePathname() || '';
   const [officers, setOfficers] = useState<OfficerProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('ALL');
+  const [category, setCategory] = useState(() => getDefaultCategory(pathname));
   const [sortField, setSortField] = useState<'name' | 'districtId' | 'createdAt'>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
@@ -45,7 +75,8 @@ export const OfficerDirectoryTable: React.FC = () => {
       const matchSearch = (o.name?.toLowerCase() || '').includes(search.toLowerCase()) ||
                           loginId.toLowerCase().includes(search.toLowerCase()) ||
                           (o.districtId?.toLowerCase() || '').includes(search.toLowerCase());
-      const matchCategory = category === 'ALL' || o.roleId === category;
+      const allowedGroup = CATEGORY_ROLE_GROUPS[category];
+      const matchCategory = category === 'ALL' || (allowedGroup ? allowedGroup.includes(o.roleId) : o.roleId === category);
       return matchSearch && matchCategory;
     }).sort((a, b) => {
       let valA = String(a[sortField] || '');
@@ -194,7 +225,7 @@ export const OfficerDirectoryTable: React.FC = () => {
                     </span>
                   </td>
                   <td>
-                    <Link href={`/admin/officers/${officer.officerId}`} className="gov-nav-btn login-btn" style={{ padding: '4px 12px', fontSize: '0.8rem', minHeight: 'auto' }}>
+                    <Link href={getOfficerDetailHref(pathname, officer.officerId)} className="gov-nav-btn login-btn" style={{ padding: '4px 12px', fontSize: '0.8rem', minHeight: 'auto' }}>
                       View Details
                     </Link>
                   </td>

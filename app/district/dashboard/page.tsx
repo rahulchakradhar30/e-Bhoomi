@@ -194,7 +194,7 @@ export default function DistrictDashboardPage() {
                     </div>
                   </div>
 
-                  <Link href={`/officer/history/${c.caseId}`} className="dashboard-action-link">
+                  <Link href="/district/records" className="dashboard-action-link">
                     <Eye className="w-3.5 h-3.5" />
                     <span>Inspect</span>
                   </Link>

@@ -172,7 +172,7 @@ export default function MroDashboardPage() {
 
                   <div className="flex items-center gap-2">
                     <span className="table-status-pill review">REQUIRES REVIEW</span>
-                    <Link href={`/officer/history/${c.caseId}`} className="dashboard-action-link">
+                    <Link href="/mro/approvals" className="dashboard-action-link">
                       <Eye className="w-3.5 h-3.5" />
                       <span>Review</span>
                     </Link>

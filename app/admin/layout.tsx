@@ -4,6 +4,7 @@ import React from 'react';
 import { usePathname } from 'next/navigation';
 import { PortalShell } from '@/components/navigation/PortalShell';
 import { DemoRouteBlocker } from '@/components/auth/DemoRouteBlocker';
+import { RouteGuard } from '@/components/auth/RouteGuard';
 import { ROLE_NAVIGATION_CONFIG } from '@/config/navigationConfig';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -16,15 +17,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <DemoRouteBlocker portalName="System Administration Console">
-      <PortalShell
-        roleTitle={config.appTitle}
-        roleScope={config.contextLabel}
-        userName={config.defaultUserName}
-        navItems={config.navItems}
-      >
-        {children}
-      </PortalShell>
-    </DemoRouteBlocker>
+    <RouteGuard allowedRoles={['SYSTEM_ADMIN']}>
+      <DemoRouteBlocker portalName="System Administration Console">
+        <PortalShell
+          roleTitle={config.appTitle}
+          roleScope={config.contextLabel}
+          userName={config.defaultUserName}
+          navItems={config.navItems}
+        >
+          {children}
+        </PortalShell>
+      </DemoRouteBlocker>
+    </RouteGuard>
   );
 }

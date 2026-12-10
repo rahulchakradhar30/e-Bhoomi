@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { PortalShell } from '@/components/navigation/PortalShell';
 import { DemoWatermark } from '@/components/demo/DemoWatermark';
+import { RouteGuard } from '@/components/auth/RouteGuard';
 import { useAuth } from '@/context/AuthContext';
 import { ROLE_NAVIGATION_CONFIG } from '@/config/navigationConfig';
 import { ShieldAlert } from 'lucide-react';
@@ -47,7 +48,7 @@ export default function OfficerLayout({ children }: { children: React.ReactNode 
   }, [isDemoUser, isFeatureRestricted, pathname]);
 
   return (
-    <>
+    <RouteGuard allowedRoles={['FIELD_OFFICER', 'FIELD_VRO', 'FIELD_VA', 'DEMO_VRO']}>
       <DemoWatermark />
       <PortalShell
         roleTitle={config.appTitle}
@@ -76,6 +77,6 @@ export default function OfficerLayout({ children }: { children: React.ReactNode 
           children
         )}
       </PortalShell>
-    </>
+    </RouteGuard>
   );
 }
