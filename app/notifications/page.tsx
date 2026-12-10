@@ -13,15 +13,17 @@ export default function PublicNotificationsPage() {
   const [selectedNotif, setSelectedNotif] = useState<NotificationDocument | null>(null);
 
   useEffect(() => {
-    getPublishedNotifications()
+    fetch('/api/notifications', { cache: 'no-store' })
+      .then((res) => res.json())
       .then((data) => {
-        setNotifications(data);
-        setLoading(false);
+        if (data?.success && Array.isArray(data.notifications)) {
+          setNotifications(data.notifications);
+        }
       })
       .catch((err) => {
         console.error('Failed to load notifications:', err);
-        setLoading(false);
-      });
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -64,7 +66,7 @@ export default function PublicNotificationsPage() {
                   paddingTop: '20px'
                 }}
               >
-                {selectedNotif.body}
+                {selectedNotif.body || selectedNotif.description}
               </div>
 
               {selectedNotif.targetJurisdiction && (

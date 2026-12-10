@@ -15,6 +15,7 @@ import {
   AlertCircle,
   Loader2,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react';
 
 export const NotificationHierarchyPanel: React.FC = () => {
@@ -118,6 +119,33 @@ export const NotificationHierarchyPanel: React.FC = () => {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Action failed.');
+
+      setSuccessMsg(data.message);
+      await loadNotifications();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleDeleteNotification = async (notificationId: string) => {
+    setProcessingId(notificationId);
+    setError(null);
+    setSuccessMsg(null);
+
+    try {
+      const token = await auth.currentUser?.getIdToken(true);
+      if (!token) throw new Error('Authentication expired.');
+
+      const res = await fetch(`/api/notifications?id=${encodeURIComponent(notificationId)}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Delete failed.');
 
       setSuccessMsg(data.message);
       await loadNotifications();
@@ -308,6 +336,7 @@ export const NotificationHierarchyPanel: React.FC = () => {
                 <th>Status</th>
                 {isAdmin && <th>Approver Reasoning (Admin Only)</th>}
                 <th>Date</th>
+                {isAdmin && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -351,6 +380,28 @@ export const NotificationHierarchyPanel: React.FC = () => {
                   <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                     {new Date(n.publishedAt || n.createdAt).toLocaleDateString()}
                   </td>
+                  {isAdmin && (
+                    <td>
+                      <button
+                        type="button"
+                        disabled={processingId === n.notificationId}
+                        onClick={() => handleDeleteNotification(n.notificationId)}
+                        className="gov-nav-btn"
+                        style={{
+                          backgroundColor: '#fef2f2',
+                          border: '1px solid #fecaca',
+                          color: '#dc2626',
+                          padding: '4px 10px',
+                          fontSize: '0.78rem',
+                          minHeight: 'auto',
+                        }}
+                        title="Delete Notification"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

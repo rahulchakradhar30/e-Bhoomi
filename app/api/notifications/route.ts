@@ -287,3 +287,74 @@ export async function PATCH(request: NextRequest) {
     );
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const authHeader = request.headers.get('Authorization');
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    }
+
+    const decoded = await adminAuth.verifyIdToken(authHeader.substring(7));
+    let actorRole = (decoded.role as string) || '';
+    const offDoc = await adminDb.collection('officers').doc(decoded.uid).get();
+    if (offDoc.exists) {
+      actorRole = actorRole || offDoc.data()?.roleId || '';
+    }
+
+    if (!ADMIN_ROLES.includes(actorRole)) {
+      return NextResponse.json(
+        { message: 'Only System Admin or State Admin can delete notifications.' },
+        { status: 403 }
+      );
+    }
+
+    let notificationId = request.nextUrl.searchParams.get('id') || '';
+    if (!notificationId) {
+      const body = await request.json().catch(() => ({}));
+      notificationId = body?.notificationId || '';
+    }
+
+    if (!notificationId) {
+      return NextResponse.json({ message: 'Notification ID is required.' }, { status: 400 });
+    }
+
+    const notifRef = adminDb.collection('notifications').doc(notificationId);
+    const notifSnap = await notifRef.get();
+    if (!notifSnap.exists) {
+      return NextResponse.json({ message: 'Notification not found.' }, { status: 404 });
+    }
+
+    const notifData = notifSnap.data()!;
+    const now = new Date().toISOString();
+    const batch = adminDb.batch();
+
+    batch.delete(notifRef);
+
+    const auditRef = adminDb.collection('auditLogs').doc();
+    batch.set(auditRef, {
+      auditId: auditRef.id,
+      actorUid: decoded.uid,
+      actorRole,
+      action: 'NOTIFICATION_DELETED',
+      targetType: 'NOTIFICATION',
+      targetId: notificationId,
+      oldValueSummary: `"${notifData.title || notificationId}" (${notifData.status})`,
+      newValueSummary: 'DELETED',
+      timestamp: now,
+    });
+
+    await batch.commit();
+
+    return NextResponse.json({
+      success: true,
+      message: 'Notification deleted successfully.',
+    });
+  } catch (err) {
+    console.error('Error deleting notification:', err);
+    return NextResponse.json(
+      { message: err instanceof Error ? err.message : 'Failed to delete notification.' },
+      { status: 500 }
+    );
+  }
+}
