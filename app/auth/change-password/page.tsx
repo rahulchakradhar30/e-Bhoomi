@@ -1,8 +1,6 @@
-
 import React from 'react';
 import { GovernmentHeader } from '@/components/government/GovernmentHeader';
 import { PasswordChangeForm } from '@/components/forms/PasswordChangeForm';
-import { Footer } from '@/components/government/Footer';
 import { DemoRouteBlocker } from '@/components/auth/DemoRouteBlocker';
 
 export default function PasswordChangePage() {
@@ -17,7 +15,6 @@ export default function PasswordChangePage() {
             </div>
           </section>
         </main>
-        <Footer />
       </div>
     </DemoRouteBlocker>
   );

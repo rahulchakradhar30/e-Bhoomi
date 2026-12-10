@@ -1,8 +1,6 @@
-
 import React from 'react';
 import Link from 'next/link';
 import { GovernmentHeader } from '@/components/government/GovernmentHeader';
-import { Footer } from '@/components/government/Footer';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
 
 export default function NotFound() {
@@ -22,7 +20,6 @@ export default function NotFound() {
           </Link>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

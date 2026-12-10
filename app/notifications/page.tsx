@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import { GovernmentHeader } from '@/components/government/GovernmentHeader';
-import { Footer } from '@/components/government/Footer';
 import { getPublishedNotifications } from '@/lib/services/notificationService';
 import { NotificationDocument } from '@/types/notification';
 import { Bell, FileText, Calendar, ArrowLeft, ExternalLink } from 'lucide-react';
@@ -231,8 +230,6 @@ export default function PublicNotificationsPage() {
 
         </div>
       </main>
-
-      <Footer />
     </>
   );
 }

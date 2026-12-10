@@ -20,10 +20,10 @@ export const Footer: React.FC = () => {
               <Link href="/">Home</Link>
             </li>
             <li className="footer-link-item">
-              <Link href="/login">Officer Portal</Link>
+              <Link href="/login">Login</Link>
             </li>
             <li className="footer-link-item">
-              <Link href="/admin/login">System Admin</Link>
+              <Link href="/notifications">Notifications</Link>
             </li>
           </ul>
         </div>

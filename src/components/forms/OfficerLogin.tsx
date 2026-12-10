@@ -2,15 +2,16 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, Eye, EyeOff, KeyRound, AlertCircle, Loader2, CheckCircle2, ArrowLeft, Mail, Info } from 'lucide-react';
+import { ShieldCheck, Eye, EyeOff, KeyRound, AlertCircle, Loader2, CheckCircle2, ArrowLeft, Mail, Info, Lock, RefreshCw } from 'lucide-react';
 import { resolveDashboardRoute } from '@/services/authService';
-import { signInWithEmailPassword, requestPasswordReset } from '@/lib/services/authService';
+import { signInWithEmailPassword, signOut, requestPasswordReset } from '@/lib/services/authService';
 import { getOfficerByAuthUid } from '@/lib/services/officerService';
 import { getUserProfile } from '@/lib/services/userService';
 import { useAuth } from '@/context/AuthContext';
+import { SecurityCaptcha, generateCaptchaCode } from './SecurityCaptcha';
 
 type LoginStep = 'CREDENTIALS' | 'AUTHENTICATING';
-type FormMode = 'LOGIN' | 'FORGOT_PASSWORD';
+type FormMode = 'LOGIN' | 'FORGOT_PASSWORD' | 'ADMIN_OTP' | 'ADMIN_SUCCESS';
 
 export const OfficerLogin: React.FC = () => {
   const router = useRouter();
@@ -27,6 +28,25 @@ export const OfficerLogin: React.FC = () => {
   // Forgot password state
   const [resetSent, setResetSent] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
+
+  // Admin 2FA OTP state
+  const [adminIdToken, setAdminIdToken] = useState('');
+  const [adminOtp, setAdminOtp] = useState('');
+  const [adminOtpLoading, setAdminOtpLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Captcha state (initialized client-side to prevent hydration mismatch)
+  const [captchaCode, setCaptchaCode] = useState('');
+  const [captchaInput, setCaptchaInput] = useState('');
+
+  const refreshCaptcha = () => {
+    setCaptchaCode(generateCaptchaCode());
+    setCaptchaInput('');
+  };
+
+  useEffect(() => {
+    setCaptchaCode(generateCaptchaCode());
+  }, []);
 
   // Identify whether the entered Login ID belongs to a Demo User account
   useEffect(() => {
@@ -66,6 +86,13 @@ export const OfficerLogin: React.FC = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!captchaCode || captchaInput.trim().toUpperCase() !== captchaCode) {
+      setError('Invalid security captcha. Please enter the code shown.');
+      refreshCaptcha();
+      return;
+    }
+
     setStep('AUTHENTICATING');
 
     try {
@@ -118,21 +145,49 @@ export const OfficerLogin: React.FC = () => {
         });
 
         const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.message || 'Login ID not recognised.');
+        if (res.ok && data.email) {
+          emailToUse = data.email;
+        } else {
+          // Fallback for System Admin IDs formatted as <id>@e-bhoomi.gov.in
+          emailToUse = `${input.toLowerCase()}@e-bhoomi.gov.in`;
         }
-
-        emailToUse = data.email;
-        setLoadingLabel('Authenticating officer...');
+        setLoadingLabel('Authenticating account...');
       }
 
       const user = await signInWithEmailPassword(emailToUse, password);
-      setLoadingLabel('Loading officer profile...');
+      setLoadingLabel('Loading account profile...');
 
-      let officer = await getOfficerByAuthUid(user.uid);
+      const [officer, userProfile] = await Promise.all([
+        getOfficerByAuthUid(user.uid),
+        getUserProfile(user.uid),
+      ]);
+
+      const resolvedRole = officer?.roleId || userProfile?.role;
+      const isSystemAdmin = resolvedRole === 'SYSTEM_ADMIN' || String(resolvedRole) === 'ADMIN';
+
+      if (isSystemAdmin) {
+        setLoadingLabel('Dispatching admin security code...');
+        const token = await user.getIdToken(true);
+        const otpRes = await fetch('/api/auth/admin-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken: token }),
+        });
+
+        if (!otpRes.ok) {
+          await signOut();
+          throw new Error('Failed to verify administrator security clearance.');
+        }
+
+        setAdminIdToken(token);
+        setAdminOtp('');
+        setMode('ADMIN_OTP');
+        setStep('CREDENTIALS');
+        startResendCooldown();
+        return;
+      }
 
       if (!officer) {
-        const userProfile = await getUserProfile(user.uid);
         if (userProfile) {
           if (userProfile.mustChangePassword) {
             router.push('/auth/change-password');
@@ -158,13 +213,89 @@ export const OfficerLogin: React.FC = () => {
     } catch (err: any) {
       console.error('[OfficerLogin] Authentication error:', err);
       const msg = err instanceof Error ? err.message : String(err);
-      if (msg && (msg.includes('found') || msg.includes('inactive') || msg.includes('recognised') || msg.includes('profile') || msg.includes('administrator'))) {
+      if (msg && (msg.includes('found') || msg.includes('inactive') || msg.includes('recognised') || msg.includes('profile') || msg.includes('administrator') || msg.includes('clearance'))) {
         setError(msg);
       } else {
         setError('Invalid ID or password.');
       }
+      refreshCaptcha();
       setStep('CREDENTIALS');
     }
+  };
+
+  const startResendCooldown = () => {
+    setResendCooldown(60);
+    const interval = setInterval(() => {
+      setResendCooldown((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  const handleAdminOtpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminOtpLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch('/api/auth/admin-otp', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: adminIdToken, otp: adminOtp.replace(/\s/g, '') }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (data.code === 'otp/expired' || data.code === 'otp/max-attempts') {
+          await signOut();
+          setMode('LOGIN');
+          setAdminIdToken('');
+          setAdminOtp('');
+          refreshCaptcha();
+        }
+        throw new Error('Invalid security code.');
+      }
+
+      setMode('ADMIN_SUCCESS');
+      setTimeout(() => router.push('/admin/dashboard'), 600);
+    } catch {
+      setError('Invalid security code.');
+    } finally {
+      setAdminOtpLoading(false);
+    }
+  };
+
+  const handleResendAdminOtp = async () => {
+    if (resendCooldown > 0 || !adminIdToken) return;
+    setAdminOtpLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/auth/admin-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: adminIdToken }),
+      });
+      if (!res.ok) throw new Error('Resend failed.');
+      setAdminOtp('');
+      startResendCooldown();
+    } catch {
+      setError('Failed to resend security code.');
+    } finally {
+      setAdminOtpLoading(false);
+    }
+  };
+
+  const handleCancelAdminOtp = async () => {
+    await signOut();
+    setMode('LOGIN');
+    setAdminIdToken('');
+    setAdminOtp('');
+    setError(null);
+    refreshCaptcha();
   };
 
   const handleForgotPassword = async (e: React.FormEvent) => {
@@ -214,20 +345,112 @@ export const OfficerLogin: React.FC = () => {
         <ShieldCheck className="w-8 h-8 text-navy flex-shrink-0" />
         <div>
           <h1 className="simple-login-title">
-            {mode === 'FORGOT_PASSWORD' ? 'FORGOT PASSWORD' : 'OFFICER LOGIN'}
+            {mode === 'FORGOT_PASSWORD'
+              ? 'FORGOT PASSWORD'
+              : mode === 'ADMIN_OTP' || mode === 'ADMIN_SUCCESS'
+              ? 'SECURITY VERIFICATION'
+              : 'LOGIN'}
           </h1>
         </div>
       </div>
 
-      {mode === 'FORGOT_PASSWORD' ? (
+      {mode === 'ADMIN_SUCCESS' ? (
+        <div style={{ textAlign: 'center', padding: '24px 0' }}>
+          <CheckCircle2 className="w-12 h-12 mx-auto" style={{ color: '#059669', marginBottom: 12 }} />
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#0B2545', margin: 0 }}>
+            Identity Verified
+          </h2>
+          <p style={{ fontSize: 13, color: '#475569', marginTop: 6 }}>
+            Redirecting to Dashboard...
+          </p>
+        </div>
+      ) : mode === 'ADMIN_OTP' ? (
+        <form onSubmit={handleAdminOtpSubmit} className="simple-login-form">
+          <div style={{
+            background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8,
+            padding: '14px', marginBottom: '16px', display: 'flex', alignItems: 'flex-start', gap: '10px'
+          }}>
+            <Mail className="w-5 h-5 flex-shrink-0" style={{ color: '#059669', marginTop: 2 }} />
+            <div>
+              <p style={{ margin: 0, fontWeight: 700, fontSize: 13, color: '#065f46' }}>
+                Security code sent
+              </p>
+              <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#047857' }}>
+                A 6-digit security code was dispatched to your registered email address. It expires in 5 minutes.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-field-group">
+            <label htmlFor="admin-otp-input" className="form-label">Enter 6-Digit Security Code</label>
+            <input
+              id="admin-otp-input"
+              type="text"
+              inputMode="numeric"
+              className="form-input"
+              placeholder="000 000"
+              value={adminOtp}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                setAdminOtp(digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits);
+              }}
+              style={{ textAlign: 'center', fontSize: 20, fontWeight: 700, letterSpacing: '0.25em' }}
+              autoComplete="one-time-code"
+              required
+              autoFocus
+            />
+          </div>
+
+          {error && (
+            <div style={{
+              display: 'flex', alignItems: 'flex-start', gap: 8,
+              backgroundColor: '#fef2f2', border: '1px solid #fca5a5',
+              borderRadius: 6, padding: 12, color: '#991b1b',
+              fontSize: 14, marginTop: 12, marginBottom: 12
+            }}>
+              <AlertCircle className="w-5 h-5 flex-shrink-0" style={{ color: '#dc2626', marginTop: 1 }} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="login-submit-btn"
+            disabled={adminOtpLoading || adminOtp.replace(/\s/g, '').length < 6}
+            style={{ opacity: adminOtpLoading ? 0.7 : 1 }}
+          >
+            <Lock className="w-4 h-4" />
+            <span>{adminOtpLoading ? 'Verifying...' : 'Verify & Sign In'}</span>
+          </button>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
+            <button
+              type="button"
+              onClick={handleCancelAdminOtp}
+              style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 13, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to Sign In
+            </button>
+            <button
+              type="button"
+              onClick={handleResendAdminOtp}
+              disabled={resendCooldown > 0 || adminOtpLoading}
+              style={{ background: 'none', border: 'none', color: resendCooldown > 0 ? '#94a3b8' : '#0369a1', fontSize: 13, fontWeight: 600, cursor: resendCooldown > 0 ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
+            </button>
+          </div>
+        </form>
+      ) : mode === 'FORGOT_PASSWORD' ? (
         <form onSubmit={handleForgotPassword} className="simple-login-form">
           <div className="form-field-group">
-            <label className="form-label">Officer ID</label>
+            <label className="form-label">User ID</label>
             <input
               type="text"
               id="forgot-officer-id"
               className="form-input"
-              placeholder="Enter Officer ID"
+              placeholder="Enter User ID"
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
               autoComplete="username"
@@ -291,12 +514,12 @@ export const OfficerLogin: React.FC = () => {
         <form onSubmit={handleLogin} className="simple-login-form">
           {/* ── Login ID ─────────────────────────────────────────── */}
           <div className="form-field-group">
-            <label className="form-label">Officer ID</label>
+            <label className="form-label">User ID</label>
             <input
               type="text"
               id="officer-login-id"
               className="form-input"
-              placeholder="Enter Officer ID"
+              placeholder="Enter User ID"
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
               autoComplete="username"
@@ -368,6 +591,16 @@ export const OfficerLogin: React.FC = () => {
               </div>
             )}
           </div>
+
+          {/* ── Security Captcha ──────────────────────────────────── */}
+          <SecurityCaptcha
+            code={captchaCode}
+            value={captchaInput}
+            onChange={setCaptchaInput}
+            onRefresh={refreshCaptcha}
+            disabled={isLoading}
+            inputId="officer-captcha"
+          />
 
           {/* ── Status area to prevent CLS ────────────────────────────── */}
           <div style={{ minHeight: '64px', marginTop: '16px' }}>

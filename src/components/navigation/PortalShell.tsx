@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { TopBar } from '@/components/navigation/TopBar';
 import { Sidebar, NavItem } from '@/components/navigation/Sidebar';
-import { Footer } from '@/components/government/Footer';
 
 interface PortalShellProps {
   roleTitle: string;
@@ -50,7 +49,6 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             {banner}
             {children}
           </div>
-          <Footer />
         </main>
       </div>
     </div>

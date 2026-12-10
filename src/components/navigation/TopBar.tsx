@@ -36,9 +36,9 @@ export const TopBar: React.FC<TopBarProps> = ({
     }
     try {
       await signOut();
-      router.push('/admin/login');
+      router.push('/login');
     } catch {
-      router.push('/admin/login');
+      router.push('/login');
     }
   };
 

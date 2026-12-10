@@ -125,8 +125,7 @@ export const PasswordChangeForm: React.FC = () => {
     // 3. Invalidate old sessions & force fresh login
     setTimeout(async () => {
       await signOut();
-      const redirectPath = isSystemAdmin ? '/admin/login' : '/login';
-      router.push(redirectPath);
+      router.push('/login');
     }, 2000);
   };
 

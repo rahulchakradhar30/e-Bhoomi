@@ -20,6 +20,7 @@ export const SessionTimeoutProvider: React.FC<{ children: React.ReactNode }> = (
 
   const lastActivityRef = useRef<number>(Date.now());
   const lastThrottleRef = useRef<number>(0);
+  const loggingOutRef = useRef<boolean>(false);
 
   // User interaction reset handler (throttled to 1s)
   const handleUserActivity = useCallback(() => {
@@ -34,7 +35,9 @@ export const SessionTimeoutProvider: React.FC<{ children: React.ReactNode }> = (
   }, [showWarning]);
 
   // Execute explicit session invalidation & redirect
-  const handleSessionLogout = useCallback(async (reason: 'INACTIVITY' | 'CROSS_TAB') => {
+  const handleSessionLogout = useCallback(async (reason: 'INACTIVITY' | 'CROSS_TAB' | 'BROWSER_NAVIGATION') => {
+    if (loggingOutRef.current) return;
+    loggingOutRef.current = true;
     setShowWarning(false);
     try {
       // Broadcast logout event to other open tabs
@@ -49,11 +52,10 @@ export const SessionTimeoutProvider: React.FC<{ children: React.ReactNode }> = (
     } catch (err) {
       console.error('Logout error during session expiration:', err);
     } finally {
-      const isSystemAdmin = !isDemoUser && (officerProfile?.roleId === 'SYSTEM_ADMIN' || officerProfile?.roleId === 'STATE_ADMIN');
-      const redirectPath = isSystemAdmin ? '/admin/login' : '/login';
-      router.push(redirectPath);
+      router.replace('/login');
+      loggingOutRef.current = false;
     }
-  }, [officerProfile, isDemoUser, logoutDemoUser, router]);
+  }, [isDemoUser, logoutDemoUser, router]);
 
   // 1. Attach real user interaction DOM listeners
   useEffect(() => {
@@ -135,6 +137,35 @@ export const SessionTimeoutProvider: React.FC<{ children: React.ReactNode }> = (
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [isAuthenticated, handleSessionLogout]);
+
+  // 5. Force logout on browser Back / Forward navigation (outside in-app links/router)
+  useEffect(() => {
+    if (!isAuthenticated || typeof window === 'undefined') return;
+
+    const navEntries = window.performance?.getEntriesByType?.('navigation') as PerformanceNavigationTiming[] | undefined;
+    if (navEntries?.[0]?.type === 'back_forward') {
+      handleSessionLogout('BROWSER_NAVIGATION');
+      return;
+    }
+
+    const handlePopState = () => {
+      handleSessionLogout('BROWSER_NAVIGATION');
+    };
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        handleSessionLogout('BROWSER_NAVIGATION');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
   }, [isAuthenticated, handleSessionLogout]);
 
   const handleContinueSession = () => {

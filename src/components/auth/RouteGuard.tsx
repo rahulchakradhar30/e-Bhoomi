@@ -96,7 +96,7 @@ export const RouteGuard: React.FC<RouteGuardProps> = ({
           Your account role ({role}) does not have permission to access this administrative portal section.
         </p>
         <button 
-          onClick={() => router.push(role === 'SYSTEM_ADMIN' || role === 'STATE_ADMIN' ? '/admin/login' : '/login')}
+          onClick={() => router.push('/login')}
           style={{
             marginTop: '20px',
             backgroundColor: '#dc2626',

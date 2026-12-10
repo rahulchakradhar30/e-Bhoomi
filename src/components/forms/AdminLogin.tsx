@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Lock, Eye, EyeOff, ShieldAlert, AlertCircle,
   Mail, ArrowLeft, RefreshCw, CheckCircle2, Shield
 } from 'lucide-react';
 import { signInWithEmailPassword, signOut, requestPasswordReset } from '@/lib/services/authService';
+import { SecurityCaptcha, generateCaptchaCode } from './SecurityCaptcha';
 
 type LoginStep = 'CREDENTIALS' | 'FORGOT_PASSWORD' | 'OTP_SENT' | 'SUCCESS';
 
@@ -32,13 +33,33 @@ export const AdminLogin: React.FC = () => {
   const [resetSent, setResetSent] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
 
+  // Captcha state (initialized client-side to prevent hydration mismatch)
+  const [captchaCode, setCaptchaCode] = useState('');
+  const [captchaInput, setCaptchaInput] = useState('');
+
+  const refreshCaptcha = () => {
+    setCaptchaCode(generateCaptchaCode());
+    setCaptchaInput('');
+  };
+
+  useEffect(() => {
+    setCaptchaCode(generateCaptchaCode());
+  }, []);
+
   // ──────────────────────────────────────────────────────────────────────────
   // Step 1: Validate credentials and dispatch OTP
   // ──────────────────────────────────────────────────────────────────────────
   const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError(null);
+
+    if (!captchaCode || captchaInput.trim().toUpperCase() !== captchaCode) {
+      setError('Invalid security captcha. Please enter the code shown.');
+      refreshCaptcha();
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const email = adminId.includes('@') ? adminId : `${adminId.toLowerCase()}@e-bhoomi.gov.in`;
@@ -69,6 +90,7 @@ export const AdminLogin: React.FC = () => {
 
     } catch (err) {
       setError('Invalid ID or password.');
+      refreshCaptcha();
     } finally {
       setLoading(false);
     }
@@ -250,6 +272,15 @@ export const AdminLogin: React.FC = () => {
             </div>
           </div>
 
+          <SecurityCaptcha
+            code={captchaCode}
+            value={captchaInput}
+            onChange={setCaptchaInput}
+            onRefresh={refreshCaptcha}
+            disabled={loading}
+            inputId="admin-captcha"
+          />
+
           {error && <ErrorBanner message={error} />}
 
           <button type="submit" className="login-submit-btn" disabled={loading} style={{ opacity: loading ? 0.7 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}>
@@ -351,6 +382,15 @@ export const AdminLogin: React.FC = () => {
               style={{ fontSize: '24px', letterSpacing: '6px', textAlign: 'center', fontFamily: 'monospace' }}
             />
           </div>
+
+          <SecurityCaptcha
+            code={captchaCode}
+            value={captchaInput}
+            onChange={setCaptchaInput}
+            onRefresh={refreshCaptcha}
+            disabled={loading}
+            inputId="admin-captcha"
+          />
 
           {error && <ErrorBanner message={error} />}
 
