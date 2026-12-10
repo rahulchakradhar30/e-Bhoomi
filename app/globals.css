@@ -6198,12 +6198,33 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 @media (min-width: 1024px) {
+  .portal-shell-root {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .portal-workspace-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
   .portal-sidebar-desktop {
     display: flex;
-    position: sticky;
-    top: 132px;
-    height: calc(100vh - 132px);
+    height: 100%;
     overflow-y: auto;
+  }
+
+  .portal-workspace-main {
+    height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .portal-workspace-main > .content-container {
+    flex: 1 0 auto;
   }
 }
 
@@ -6310,6 +6331,10 @@ h1, h2, h3, h4, h5, h6 {
   flex: 1 1 auto;
   min-width: 0;
   padding-top: 1rem;
+  padding-bottom: 0;
+}
+
+.portal-workspace-main > .content-container {
   padding-bottom: 2.5rem;
 }
 
@@ -6482,5 +6507,242 @@ h1, h2, h3, h4, h5, h6 {
 
   .header-container {
     padding: 0.6rem 0;
+  }
+}
+
+/* ==========================================================================
+   MODERN CLEAN GOV-TECH UI OVERHAUL (SLIM CHROME, ELEVATED CARDS, TABLES)
+   ========================================================================== */
+
+/* Slim Public Header */
+.header-master-wrapper .header-container {
+  padding: 0.65rem 0;
+}
+
+.header-master-wrapper .dept-logo {
+  height: 48px;
+}
+
+.header-master-wrapper .ministry-logo {
+  height: 36px;
+}
+
+.header-master-wrapper .ebhoomi-logo {
+  height: 42px;
+}
+
+.header-master-wrapper .brand-vertical-divider {
+  height: 32px;
+}
+
+/* Slim 64px Unified Workspace TopBar */
+.modern-workspace-topbar {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.65rem 1.25rem;
+}
+
+.workspace-topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 1600px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.workspace-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.workspace-brand-logo {
+  height: 36px;
+  width: auto;
+  display: block;
+}
+
+.workspace-brand-divider {
+  width: 1px;
+  height: 28px;
+  background-color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.modern-workspace-topbar .contextual-app-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.modern-workspace-topbar .contextual-app-scope {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.modern-user-pill {
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  padding: 0.35rem 0.65rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Breathable Modern Left Sidebar */
+.portal-sidebar-desktop {
+  width: 256px;
+  background: linear-gradient(180deg, #0b2240 0%, #08182e 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.portal-sidebar-header {
+  padding: 1.15rem 1.25rem 0.9rem;
+}
+
+.portal-sidebar-nav {
+  padding: 0.85rem 0.75rem 1.5rem;
+}
+
+.portal-sidebar-list {
+  gap: 0.35rem;
+}
+
+.portal-sidebar-link {
+  padding: 0.68rem 0.95rem;
+  border-radius: 8px;
+  border-left: none;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #cbd5e1;
+}
+
+.portal-sidebar-link:hover {
+  background-color: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.portal-sidebar-link.active {
+  background: linear-gradient(90deg, rgba(255, 153, 51, 0.22) 0%, rgba(255, 153, 51, 0.08) 100%);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 #ff9933;
+}
+
+/* Elevated Soft-Radius Cards, Panels & Jurisdiction Bar */
+.portal-workspace-main {
+  background-color: #f1f5f9;
+  padding-top: 1.35rem;
+}
+
+.dashboard-title-row {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.15rem 1.35rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  margin-bottom: 1rem;
+}
+
+.dashboard-main-title {
+  font-size: 1.2rem;
+  letter-spacing: -0.01em;
+}
+
+.jurisdiction-bar {
+  border-radius: 10px;
+  border: 1px solid #dbeafe;
+  background: linear-gradient(90deg, #eff6ff 0%, #f8fafc 100%);
+  padding: 0.7rem 1.1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.summary-cards-grid {
+  gap: 1rem;
+}
+
+.summary-card-item,
+.workspace-panel,
+.simple-login-card,
+.admin-card,
+.officer-panel {
+  border-radius: 12px !important;
+  border: 1px solid #e2e8f0 !important;
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03) !important;
+}
+
+.summary-card-item {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.summary-card-item:hover {
+  transform: translateY(-2px);
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Modern Clean Tables */
+.portal-workspace-main table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.portal-workspace-main thead th {
+  background-color: #f8fafc;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.portal-workspace-main tbody td {
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 0.85rem;
+}
+
+.portal-workspace-main tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+/* Modern Public Hero & Login Polish */
+.hero-search-section {
+  background: linear-gradient(135deg, #071932 0%, #0f2d59 55%, #163e76 100%) !important;
+  padding: 2.75rem 0 3.75rem !important;
+}
+
+.public-search-card,
+.simple-login-card {
+  border-radius: 16px !important;
+  box-shadow: 0 18px 42px rgba(7, 25, 50, 0.14) !important;
+}
+
+.btn-gov,
+.new-digitization-btn,
+.login-submit-btn,
+.search-action-btn {
+  border-radius: 8px !important;
+}
+
+@media (max-width: 768px) {
+  .workspace-brand-pill,
+  .workspace-brand-divider {
+    display: none;
+  }
+
+  .modern-workspace-topbar {
+    padding: 0.6rem 0.85rem;
   }
 }

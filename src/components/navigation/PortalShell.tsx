@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { GovernmentHeader } from '@/components/government/GovernmentHeader';
 import { TopBar } from '@/components/navigation/TopBar';
 import { Sidebar, NavItem } from '@/components/navigation/Sidebar';
 import { Footer } from '@/components/government/Footer';
@@ -28,7 +27,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   return (
     <div className="portal-shell-root">
       <div className="portal-sticky-chrome no-print">
-        <GovernmentHeader showPublicNav={false} compact />
+        <div className="top-tricolor-bar" />
         <TopBar
           roleTitle={roleTitle}
           roleScope={roleScope}
@@ -51,10 +50,9 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             {banner}
             {children}
           </div>
+          <Footer />
         </main>
       </div>
-
-      <Footer />
     </div>
   );
 };

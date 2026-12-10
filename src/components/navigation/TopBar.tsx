@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { UserRole } from '@/types';
 import { LogOut, KeyRound, Menu, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -42,8 +43,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   return (
-    <div className="contextual-app-header-strip">
-      <div className="content-container contextual-header-inner">
+    <div className="contextual-app-header-strip modern-workspace-topbar">
+      <div className="workspace-topbar-inner">
         <div className="contextual-title-group">
           {onToggleMobileMenu && (
             <button
@@ -56,20 +57,31 @@ export const TopBar: React.FC<TopBarProps> = ({
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           )}
-          <div>
+
+          <Link href="/" className="workspace-brand-pill" title="e-Bhoomi Portal Home">
+            <img
+              src="/assets/e-bhoomi-logo.svg"
+              alt="e-Bhoomi"
+              className="workspace-brand-logo"
+            />
+          </Link>
+
+          <div className="workspace-brand-divider" />
+
+          <div className="min-w-0">
             <h1 className="contextual-app-title">{roleTitle}</h1>
             <span className="contextual-app-scope">{roleScope}</span>
           </div>
         </div>
 
         {isAuthenticated && (
-          <div className="officer-user-badge">
+          <div className="officer-user-badge modern-user-pill">
             <div className="user-details-text">
               <span className="user-role-title">
-                {isDemoUser ? 'DEMO VRO WORKSPACE' : roleTitle}
+                {isDemoUser ? 'DEMO VRO WORKSPACE' : 'AUTHORIZED SESSION'}
               </span>
               <span className="user-name">
-                {isDemoUser ? `DEMO USER: ${demoUser?.username}` : userName}
+                {isDemoUser ? `DEMO: ${demoUser?.username}` : userName}
               </span>
             </div>
             <div className="user-action-buttons">
