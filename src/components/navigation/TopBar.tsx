@@ -3,7 +3,7 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { UserRole } from '@/types';
-import { LogOut, KeyRound } from 'lucide-react';
+import { LogOut, KeyRound, Menu, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { signOut } from '@/lib/services/authService';
 
@@ -12,12 +12,16 @@ interface TopBarProps {
   roleScope: string;
   userRole?: UserRole;
   userName?: string;
+  mobileMenuOpen?: boolean;
+  onToggleMobileMenu?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
   roleTitle,
   roleScope,
   userName = 'Authorized Officer',
+  mobileMenuOpen = false,
+  onToggleMobileMenu,
 }) => {
   const { status, isDemoUser, demoUser, logoutDemoUser } = useAuth();
   const router = useRouter();
@@ -40,9 +44,22 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <div className="contextual-app-header-strip">
       <div className="content-container contextual-header-inner">
-        <div>
-          <h1 className="contextual-app-title">{roleTitle}</h1>
-          <span className="contextual-app-scope">{roleScope}</span>
+        <div className="contextual-title-group">
+          {onToggleMobileMenu && (
+            <button
+              type="button"
+              onClick={onToggleMobileMenu}
+              className="mobile-menu-toggle-btn no-print"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          )}
+          <div>
+            <h1 className="contextual-app-title">{roleTitle}</h1>
+            <span className="contextual-app-scope">{roleScope}</span>
+          </div>
         </div>
 
         {isAuthenticated && (
@@ -58,8 +75,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             <div className="user-action-buttons">
               {!isDemoUser && (
                 <button
+                  type="button"
                   onClick={() => router.push('/auth/change-password')}
-                  className="officer-header-btn"
+                  className="btn-gov btn-gov-secondary btn-gov-sm"
                   title="Change Password"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
@@ -67,8 +85,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </button>
               )}
               <button
+                type="button"
                 onClick={handleLogout}
-                className="officer-header-btn logout"
+                className="btn-gov btn-gov-danger btn-gov-sm"
                 title="Sign Out"
               >
                 <LogOut className="w-3.5 h-3.5" />

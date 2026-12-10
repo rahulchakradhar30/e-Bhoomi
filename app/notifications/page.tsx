@@ -26,8 +26,8 @@ export default function PublicNotificationsPage() {
   }, []);
 
   return (
-    <div className="ebhoomi-full-portal-layout">
-      <GovernmentHeader showPublicNav={false} />
+    <>
+      <GovernmentHeader showPublicNav />
       
       <main className="portal-main-content">
         <div className="content-container" style={{ padding: '40px 16px', maxWidth: '800px', margin: '0 auto' }}>
@@ -36,19 +36,10 @@ export default function PublicNotificationsPage() {
             // Notification Detail View
             <div className="simple-login-card" style={{ padding: '24px', position: 'relative' }}>
               <button 
+                type="button"
                 onClick={() => setSelectedNotif(null)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  background: 'none',
-                  border: 'none',
-                  color: '#475569',
-                  cursor: 'pointer',
-                  fontWeight: 500,
-                  fontSize: '14px',
-                  marginBottom: '20px'
-                }}
+                className="btn-gov btn-gov-ghost btn-gov-sm"
+                style={{ marginBottom: '20px' }}
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back to Notifications</span>
@@ -242,6 +233,6 @@ export default function PublicNotificationsPage() {
       </main>
 
       <Footer />
-    </div>
+    </>
   );
 }

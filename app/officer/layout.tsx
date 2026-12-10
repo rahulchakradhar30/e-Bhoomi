@@ -2,34 +2,24 @@
 
 import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { GovernmentHeader } from '@/components/government/GovernmentHeader';
-import { TopBar } from '@/components/navigation/TopBar';
-import { Sidebar } from '@/components/navigation/Sidebar';
-import { Footer } from '@/components/government/Footer';
+import { PortalShell } from '@/components/navigation/PortalShell';
 import { DemoWatermark } from '@/components/demo/DemoWatermark';
 import { useAuth } from '@/context/AuthContext';
+import { ROLE_NAVIGATION_CONFIG } from '@/config/navigationConfig';
 import { ShieldAlert } from 'lucide-react';
 
 export default function OfficerLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { isDemoUser, demoUser } = useAuth();
-
-  const allNavItems = [
-    { label: 'Dashboard', href: '/officer/dashboard', featureKey: 'dashboard' as const },
-    { label: 'New Digitization', href: '/officer/digitization/new', featureKey: 'newDigitization' as const },
-    { label: 'AI Review Queue', href: '/officer/digitization/review', featureKey: 'reviewQueue' as const },
-    { label: 'My Records', href: '/officer/records', featureKey: 'historyArchive' as const },
-    { label: 'Digitization History', href: '/officer/history', featureKey: 'historyArchive' as const },
-    { label: 'Pending Review', href: '/officer/review', featureKey: 'reviewQueue' as const },
-    { label: 'Field Verification', href: '/officer/field-verification', featureKey: 'fieldVerification' as const },
-    { label: 'Corrections', href: '/officer/corrections', featureKey: 'reviewQueue' as const },
-    { label: 'Submitted Records', href: '/officer/submitted', featureKey: 'historyArchive' as const },
-  ];
+  const config = ROLE_NAVIGATION_CONFIG.FIELD_OFFICER;
 
   const navItems = isDemoUser && demoUser
-    ? allNavItems.filter((item) => demoUser.allowedFeatures[item.featureKey])
-    : allNavItems;
+    ? config.navItems.filter((item) => {
+        const key = item.featureKey as keyof typeof demoUser.allowedFeatures | undefined;
+        return key ? Boolean(demoUser.allowedFeatures[key]) : false;
+      })
+    : config.navItems;
 
   // Determine if current route is restricted for this demo user
   let isFeatureRestricted = false;
@@ -57,58 +47,35 @@ export default function OfficerLayout({ children }: { children: React.ReactNode 
   }, [isDemoUser, isFeatureRestricted, pathname]);
 
   return (
-    <div className="ebhoomi-full-portal-layout">
+    <>
       <DemoWatermark />
-      <GovernmentHeader showPublicNav={false} />
-      <TopBar
-        roleTitle="FIELD / VILLAGE REVENUE PORTAL"
-        roleScope="VILLAGE REVENUE OFFICER WORKSPACE"
-        userName="Village Revenue Officer"
-      />
-      <Sidebar items={navItems} />
-      <main className="portal-main-content workspace-fitted-viewport">
-        <div className="content-container officer-dashboard-main">
-          {isFeatureRestricted ? (
-            <div
-              style={{
-                backgroundColor: '#fef2f2',
-                border: '1px solid #fecaca',
-                borderRadius: 8,
-                padding: 32,
-                textAlign: 'center',
-                marginTop: 24,
-              }}
+      <PortalShell
+        roleTitle={config.appTitle}
+        roleScope={config.contextLabel}
+        userName={config.defaultUserName}
+        navItems={navItems}
+      >
+        {isFeatureRestricted ? (
+          <div className="restricted-feature-card">
+            <ShieldAlert className="w-12 h-12 text-red-600 mx-auto mb-3" />
+            <h2 className="restricted-feature-title">
+              Feature Access Restricted by Administrator
+            </h2>
+            <p className="restricted-feature-desc">
+              This module has been disabled for your demo session by the System Administrator.
+            </p>
+            <button
+              type="button"
+              onClick={() => router.push('/officer/dashboard')}
+              className="btn-gov btn-gov-primary btn-gov-md"
             >
-              <ShieldAlert className="w-10 h-10 text-red-600 mx-auto mb-3" />
-              <h2 style={{ fontSize: 18, fontWeight: 700, color: '#991b1b' }}>
-                Feature Restricted by Administrator
-              </h2>
-              <p style={{ marginTop: 6, fontSize: 14, color: '#7f1d1d' }}>
-                This VRO workflow feature has been disabled for your demo account.
-              </p>
-              <button
-                onClick={() => router.push('/officer/dashboard')}
-                style={{
-                  marginTop: 16,
-                  backgroundColor: '#0f172a',
-                  color: '#ffffff',
-                  border: 'none',
-                  padding: '8px 18px',
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
-              >
-                Return to VRO Dashboard
-              </button>
-            </div>
-          ) : (
-            children
-          )}
-        </div>
-      </main>
-      <Footer />
-    </div>
+              Return to Dashboard
+            </button>
+          </div>
+        ) : (
+          children
+        )}
+      </PortalShell>
+    </>
   );
 }
