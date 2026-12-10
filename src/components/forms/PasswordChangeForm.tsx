@@ -11,10 +11,13 @@ import { updateUserProfile } from '@/lib/services/userService';
 import { useCurrentUser } from '@/context/AuthContext';
 import { signOut } from '@/lib/services/authService';
 import { SecurityCaptcha, generateCaptchaCode } from './SecurityCaptcha';
+import { useDevToolsProtection } from '@/hooks/useDevToolsProtection';
+import { DevToolsBlockedCard } from './DevToolsBlockedCard';
 
 export const PasswordChangeForm: React.FC = () => {
   const router = useRouter();
   const { user, officerProfile, userProfile } = useCurrentUser();
+  const { devToolsOpen } = useDevToolsProtection(true);
   
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -153,6 +156,10 @@ export const PasswordChangeForm: React.FC = () => {
     const digits = val.replace(/\D/g, '').slice(0, 6);
     setOtp(digits.length > 3 ? digits.slice(0, 3) + ' ' + digits.slice(3) : digits);
   };
+
+  if (devToolsOpen) {
+    return <DevToolsBlockedCard />;
+  }
 
   return (
     <div className="simple-login-card" style={{ maxWidth: '520px' }}>

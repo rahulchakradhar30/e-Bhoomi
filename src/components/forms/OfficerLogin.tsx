@@ -2,13 +2,15 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, Eye, EyeOff, KeyRound, AlertCircle, Loader2, CheckCircle2, ArrowLeft, Mail, Info, Lock, RefreshCw } from 'lucide-react';
+import { ShieldCheck, Eye, EyeOff, KeyRound, AlertCircle, Loader2, CheckCircle2, ArrowLeft, Mail, Info, Lock, RefreshCw, User } from 'lucide-react';
 import { resolveDashboardRoute } from '@/services/authService';
 import { signInWithEmailPassword, signOut, requestPasswordReset } from '@/lib/services/authService';
 import { getOfficerByAuthUid } from '@/lib/services/officerService';
 import { getUserProfile } from '@/lib/services/userService';
 import { useAuth } from '@/context/AuthContext';
 import { SecurityCaptcha, generateCaptchaCode } from './SecurityCaptcha';
+import { useDevToolsProtection } from '@/hooks/useDevToolsProtection';
+import { DevToolsBlockedCard } from './DevToolsBlockedCard';
 
 type LoginStep = 'CREDENTIALS' | 'AUTHENTICATING';
 type FormMode = 'LOGIN' | 'FORGOT_PASSWORD' | 'ADMIN_OTP' | 'ADMIN_SUCCESS';
@@ -16,6 +18,7 @@ type FormMode = 'LOGIN' | 'FORGOT_PASSWORD' | 'ADMIN_OTP' | 'ADMIN_SUCCESS';
 export const OfficerLogin: React.FC = () => {
   const router = useRouter();
   const { refreshDemoSession } = useAuth();
+  const { devToolsOpen } = useDevToolsProtection(true);
   const [mode, setMode] = useState<FormMode>('LOGIN');
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
@@ -350,19 +353,25 @@ export const OfficerLogin: React.FC = () => {
 
   const isLoading = step === 'AUTHENTICATING';
 
+  if (devToolsOpen) {
+    return <DevToolsBlockedCard />;
+  }
+
   return (
-    <div className="simple-login-card">
-      <div className="admin-login-badge-header">
-        <ShieldCheck className="w-8 h-8 text-navy flex-shrink-0" />
-        <div>
-          <h1 className="simple-login-title">
-            {mode === 'FORGOT_PASSWORD'
-              ? 'FORGOT PASSWORD'
-              : mode === 'ADMIN_OTP' || mode === 'ADMIN_SUCCESS'
-              ? 'SECURITY VERIFICATION'
-              : 'LOGIN'}
-          </h1>
-        </div>
+    <div className="modern-login-card">
+      <div className="modern-login-avatar">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/assets/e-bhoomi-logo.svg" alt="e-Bhoomi Logo" draggable={false} />
+      </div>
+
+      <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+        <h1 className="simple-login-title" style={{ margin: 0, fontSize: '1.25rem', letterSpacing: '0.08em' }}>
+          {mode === 'FORGOT_PASSWORD'
+            ? 'FORGOT PASSWORD'
+            : mode === 'ADMIN_OTP' || mode === 'ADMIN_SUCCESS'
+            ? 'SECURITY VERIFICATION'
+            : 'LOGIN'}
+        </h1>
       </div>
 
       {mode === 'ADMIN_SUCCESS' ? (
@@ -456,18 +465,23 @@ export const OfficerLogin: React.FC = () => {
       ) : mode === 'FORGOT_PASSWORD' ? (
         <form onSubmit={handleForgotPassword} className="simple-login-form">
           <div className="form-field-group">
-            <label className="form-label">User ID</label>
-            <input
-              type="text"
-              id="forgot-officer-id"
-              className="form-input"
-              placeholder="Enter User ID"
-              value={loginId}
-              onChange={(e) => setLoginId(e.target.value)}
-              autoComplete="username"
-              disabled={resetLoading}
-              required
-            />
+            <label className="form-label" htmlFor="forgot-officer-id">User ID</label>
+            <div className="modern-input-group">
+              <span className="modern-input-icon" aria-hidden="true">
+                <User className="w-4 h-4" />
+              </span>
+              <input
+                type="text"
+                id="forgot-officer-id"
+                className="modern-input-field"
+                placeholder="Enter User ID"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                autoComplete="username"
+                disabled={resetLoading}
+                required
+              />
+            </div>
           </div>
 
           <SecurityCaptcha
@@ -505,7 +519,7 @@ export const OfficerLogin: React.FC = () => {
 
           <button
             type="submit"
-            className="login-submit-btn"
+            className="modern-login-btn"
             disabled={resetLoading}
             style={{ opacity: resetLoading ? 0.7 : 1, cursor: resetLoading ? 'not-allowed' : 'pointer' }}
           >
@@ -535,28 +549,37 @@ export const OfficerLogin: React.FC = () => {
         <form onSubmit={handleLogin} className="simple-login-form">
           {/* ── Login ID ─────────────────────────────────────────── */}
           <div className="form-field-group">
-            <label className="form-label">User ID</label>
-            <input
-              type="text"
-              id="officer-login-id"
-              className="form-input"
-              placeholder="Enter User ID"
-              value={loginId}
-              onChange={(e) => setLoginId(e.target.value)}
-              autoComplete="username"
-              disabled={isLoading}
-              required
-            />
+            <label className="form-label" htmlFor="officer-login-id">User ID</label>
+            <div className="modern-input-group">
+              <span className="modern-input-icon" aria-hidden="true">
+                <User className="w-4 h-4" />
+              </span>
+              <input
+                type="text"
+                id="officer-login-id"
+                className="modern-input-field"
+                placeholder="Enter User ID"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                autoComplete="username"
+                disabled={isLoading}
+                required
+              />
+            </div>
           </div>
 
           {/* ── Password ──────────────────────────────────────────── */}
           <div className="form-field-group">
-            <label className="form-label">Password</label>
-            <div className="password-input-wrapper">
+            <label className="form-label" htmlFor="officer-password">Password</label>
+            <div className="modern-input-group" style={{ position: 'relative' }}>
+              <span className="modern-input-icon" aria-hidden="true">
+                <Lock className="w-4 h-4" />
+              </span>
               <input
                 type={showPassword ? 'text' : 'password'}
                 id="officer-password"
-                className="form-input password-input"
+                className="modern-input-field"
+                style={{ paddingRight: '40px' }}
                 placeholder="Enter password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -654,13 +677,13 @@ export const OfficerLogin: React.FC = () => {
           {/* ── Submit ────────────────────────────────────────────── */}
           <button
             type="submit"
-            className="login-submit-btn"
+            className="modern-login-btn"
             disabled={isLoading}
             style={{ opacity: isLoading ? 0.7 : 1, cursor: isLoading ? 'not-allowed' : 'pointer' }}
           >
             {isLoading
               ? <><Loader2 className="w-4 h-4 animate-spin" /><span>Signing in...</span></>
-              : <><KeyRound className="w-4 h-4" /><span>Sign In</span></>
+              : <span>LOGIN</span>
             }
           </button>
         </form>

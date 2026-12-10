@@ -109,8 +109,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Desktop Sticky Left Sidebar */}
       <aside className="portal-sidebar-desktop no-print" aria-label="Workspace navigation">
+        <div className="portal-sidebar-brand">
+          <img src="/assets/e-bhoomi-logo.svg" alt="e-Bhoomi" className="portal-sidebar-brand-logo" />
+          <div className="min-w-0">
+            <div className="portal-sidebar-brand-title">e-Bhoomi</div>
+            <div className="portal-sidebar-brand-sub">Land Records Portal</div>
+          </div>
+        </div>
         <div className="portal-sidebar-header">
-          <span className="portal-sidebar-kicker">Portal Menu</span>
+          <span className="portal-sidebar-kicker">Workspace</span>
           <span className="portal-sidebar-role">{roleTitle}</span>
         </div>
         <nav className="portal-sidebar-nav">{renderNavList()}</nav>

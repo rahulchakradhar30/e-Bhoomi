@@ -66,6 +66,46 @@ export const PublicLandSearch: React.FC = () => {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
 
+  // Bot-Protection Server Captcha Gate (required before searching)
+  const [captchaChallengeToken, setCaptchaChallengeToken] = useState('');
+  const [captchaSvg, setCaptchaSvg] = useState('');
+  const [captchaInput, setCaptchaInput] = useState('');
+  const [captchaHoneypot, setCaptchaHoneypot] = useState('');
+  const [captchaLoadedAt, setCaptchaLoadedAt] = useState<number>(0);
+  const [captchaVerified, setCaptchaVerified] = useState(false);
+  const [captchaVerifying, setCaptchaVerifying] = useState(false);
+  const [captchaReloading, setCaptchaReloading] = useState(false);
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
+
+  const handleTapCaptchaReload = async () => {
+    if (captchaVerifying || captchaReloading) return;
+    setCaptchaReloading(true);
+    await loadPublicCaptcha();
+    window.setTimeout(() => {
+      setCaptchaReloading(false);
+    }, 1000);
+  };
+
+  const loadPublicCaptcha = async () => {
+    try {
+      setCaptchaError(null);
+      setCaptchaInput('');
+      const res = await fetch('/api/public/captcha', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        setCaptchaChallengeToken(data.challengeToken || '');
+        setCaptchaSvg(data.svgDataUrl || '');
+        setCaptchaLoadedAt(Date.now());
+      }
+    } catch {
+      setCaptchaError('Unable to load security captcha. Please refresh.');
+    }
+  };
+
+  useEffect(() => {
+    loadPublicCaptcha();
+  }, []);
+
   // Load Administrative Data Cascades
   useEffect(() => {
     fetchPublicStates().then(setStatesList);
@@ -154,10 +194,51 @@ export const PublicLandSearch: React.FC = () => {
   }, [sachivalayamCode, debouncedQuery, districtCode, mandalCode, divisionCode]);
 
   // Workflow Action Handlers
-  const handleContinueToSurvey = (e: React.FormEvent) => {
+  const handleContinueToSurvey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sachivalayamCode) return;
-    setCurrentStep('SURVEY');
+
+    if (captchaVerified) {
+      setCurrentStep('SURVEY');
+      return;
+    }
+
+    if (!captchaInput.trim()) {
+      setCaptchaError('Please enter the security captcha code before searching.');
+      return;
+    }
+
+    setCaptchaVerifying(true);
+    setCaptchaError(null);
+
+    try {
+      const elapsedMs = captchaLoadedAt ? Date.now() - captchaLoadedAt : 1000;
+      const res = await fetch('/api/public/captcha', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          challengeToken: captchaChallengeToken,
+          answer: captchaInput.trim(),
+          honeypot: captchaHoneypot,
+          elapsedMs,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.verified) {
+        setCaptchaError(data.error || 'Incorrect security captcha code. Please try again.');
+        await loadPublicCaptcha();
+        return;
+      }
+
+      setCaptchaVerified(true);
+      setCurrentStep('SURVEY');
+    } catch {
+      setCaptchaError('Captcha verification failed. Please try again.');
+      await loadPublicCaptcha();
+    } finally {
+      setCaptchaVerifying(false);
+    }
   };
 
   const handleExecuteSearch = async () => {
@@ -369,13 +450,99 @@ export const PublicLandSearch: React.FC = () => {
             </div>
           </div>
 
+          {/* Bot-Protection Security Captcha Gate */}
+          <div className="form-field-group" style={{ marginTop: 18 }}>
+            <label htmlFor="public-search-captcha" className="form-label font-bold" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <ShieldCheck className="w-4 h-4 text-navy" />
+              <span>Security Verification (Bot Protection)</span>
+            </label>
+
+            {/* Hidden honeypot trap for automated bots */}
+            <input
+              type="text"
+              name="website_url"
+              value={captchaHoneypot}
+              onChange={(e) => setCaptchaHoneypot(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+            />
+
+            {captchaVerified ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 6, color: '#166534', fontSize: 13, fontWeight: 600 }}>
+                <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                <span>Human verification completed for this search session.</span>
+              </div>
+            ) : (
+              <div className="captcha-row">
+                <div
+                  role="button"
+                  tabIndex={captchaVerifying ? -1 : 0}
+                  onClick={handleTapCaptchaReload}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleTapCaptchaReload();
+                    }
+                  }}
+                  className={`captcha-canvas-wrap captcha-tap-target${captchaReloading ? ' captcha-reloading' : ''}`}
+                  style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+                  title="Tap captcha to reload"
+                  aria-label="Security verification code. Tap to reload."
+                  onContextMenu={(e) => e.preventDefault()}
+                  onDragStart={(e) => e.preventDefault()}
+                >
+                  {captchaSvg ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={captchaSvg}
+                      alt="Security verification code"
+                      width={200}
+                      height={52}
+                      draggable={false}
+                      className="captcha-canvas"
+                    />
+                  ) : (
+                    <div style={{ width: 200, height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', fontSize: 12, color: '#64748b' }}>
+                      Loading captcha...
+                    </div>
+                  )}
+                </div>
+
+                <input
+                  id="public-search-captcha"
+                  type="text"
+                  className="form-input captcha-input"
+                  placeholder="Enter code"
+                  value={captchaInput}
+                  onChange={(e) => {
+                    setCaptchaInput(e.target.value.toUpperCase());
+                    if (captchaError) setCaptchaError(null);
+                  }}
+                  maxLength={6}
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={captchaVerifying}
+                />
+              </div>
+            )}
+
+            {captchaError && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, color: '#dc2626', fontSize: 13, fontWeight: 500 }}>
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{captchaError}</span>
+              </div>
+            )}
+          </div>
+
           <div className="step-action-bar">
             <button
               type="submit"
               className="gov-nav-btn login-btn"
-              disabled={!sachivalayamCode}
+              disabled={!sachivalayamCode || captchaVerifying || (!captchaVerified && captchaInput.trim().length < 6)}
             >
-              <span>Continue to Survey / Khata Selection</span>
+              <span>{captchaVerifying ? 'Verifying Captcha...' : 'Continue to Survey / Khata Selection'}</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>

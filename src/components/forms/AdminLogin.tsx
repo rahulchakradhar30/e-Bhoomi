@@ -4,15 +4,18 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Lock, Eye, EyeOff, ShieldAlert, AlertCircle,
-  Mail, ArrowLeft, RefreshCw, CheckCircle2, Shield
+  Mail, ArrowLeft, RefreshCw, CheckCircle2, Shield, User
 } from 'lucide-react';
 import { signInWithEmailPassword, signOut, requestPasswordReset } from '@/lib/services/authService';
 import { SecurityCaptcha, generateCaptchaCode } from './SecurityCaptcha';
+import { useDevToolsProtection } from '@/hooks/useDevToolsProtection';
+import { DevToolsBlockedCard } from './DevToolsBlockedCard';
 
 type LoginStep = 'CREDENTIALS' | 'FORGOT_PASSWORD' | 'OTP_SENT' | 'SUCCESS';
 
 export const AdminLogin: React.FC = () => {
   const router = useRouter();
+  const { devToolsOpen } = useDevToolsProtection(true);
 
   // Step tracking
   const [step, setStep] = useState<LoginStep>('CREDENTIALS');
@@ -212,41 +215,56 @@ export const AdminLogin: React.FC = () => {
   // ──────────────────────────────────────────────────────────────────────────
   // Render
   // ──────────────────────────────────────────────────────────────────────────
+  if (devToolsOpen) {
+    return <DevToolsBlockedCard className="simple-login-card admin-login-card" />;
+  }
+
   return (
-    <div className="simple-login-card admin-login-card">
-      <div className="admin-login-badge-header">
-        <ShieldAlert className="w-8 h-8 text-navy flex-shrink-0" />
-        <div>
-          <h1 className="simple-login-title">
-            {step === 'FORGOT_PASSWORD' ? 'FORGOT PASSWORD' : 'SYSTEM ADMIN LOGIN'}
-          </h1>
-        </div>
+    <div className="modern-login-card">
+      <div className="modern-login-avatar">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/assets/e-bhoomi-logo.svg" alt="e-Bhoomi Logo" draggable={false} />
+      </div>
+
+      <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+        <h1 className="simple-login-title" style={{ margin: 0, fontSize: '1.25rem', letterSpacing: '0.08em' }}>
+          {step === 'FORGOT_PASSWORD' ? 'FORGOT PASSWORD' : 'LOGIN'}
+        </h1>
       </div>
 
       {/* ── STEP 1: Credentials ───────────────────────────────────── */}
       {step === 'CREDENTIALS' && (
         <form onSubmit={handleCredentialsSubmit} className="simple-login-form">
           <div className="form-field-group">
-            <label className="form-label">System Admin ID</label>
-            <input
-              type="text"
-              id="admin-login-id"
-              className="form-input"
-              placeholder="Enter System Admin ID"
-              value={adminId}
-              onChange={(e) => setAdminId(e.target.value)}
-              autoComplete="username"
-              required
-            />
+            <label className="form-label" htmlFor="admin-login-id">User ID</label>
+            <div className="modern-input-group">
+              <span className="modern-input-icon" aria-hidden="true">
+                <User className="w-4 h-4" />
+              </span>
+              <input
+                type="text"
+                id="admin-login-id"
+                className="modern-input-field"
+                placeholder="Enter User ID"
+                value={adminId}
+                onChange={(e) => setAdminId(e.target.value)}
+                autoComplete="username"
+                required
+              />
+            </div>
           </div>
 
           <div className="form-field-group">
-            <label className="form-label">Password</label>
-            <div className="password-input-wrapper">
+            <label className="form-label" htmlFor="admin-password">Password</label>
+            <div className="modern-input-group" style={{ position: 'relative' }}>
+              <span className="modern-input-icon" aria-hidden="true">
+                <Lock className="w-4 h-4" />
+              </span>
               <input
                 type={showPassword ? 'text' : 'password'}
                 id="admin-password"
-                className="form-input password-input"
+                className="modern-input-field"
+                style={{ paddingRight: '40px' }}
                 placeholder="Enter password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -283,9 +301,8 @@ export const AdminLogin: React.FC = () => {
 
           {error && <ErrorBanner message={error} />}
 
-          <button type="submit" className="login-submit-btn" disabled={loading} style={{ opacity: loading ? 0.7 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}>
-            <Lock className="w-4 h-4" />
-            <span>{loading ? 'Signing in...' : 'Sign In'}</span>
+          <button type="submit" className="modern-login-btn" disabled={loading} style={{ opacity: loading ? 0.7 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}>
+            <span>{loading ? 'Signing in...' : 'LOGIN'}</span>
           </button>
         </form>
       )}

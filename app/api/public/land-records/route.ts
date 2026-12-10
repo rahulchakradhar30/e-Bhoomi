@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin-init';
+import { PUBLIC_CAPTCHA_COOKIE, verifySearchToken } from '@/lib/security/publicCaptcha';
 
 export const dynamic = 'force-dynamic';
 
@@ -120,6 +121,19 @@ export async function GET(request: NextRequest) {
     }
 
     // 2. Full Land Record Search for Specific Location & Survey / Khata
+    const captchaToken =
+      request.cookies.get(PUBLIC_CAPTCHA_COOKIE)?.value ||
+      request.headers.get('x-captcha-token');
+    if (!verifySearchToken(captchaToken)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Security captcha verification required before searching land records.',
+        },
+        { status: 403 }
+      );
+    }
+
     const [querySnap, caseSnap] = await Promise.all([
       adminDb.collection('landRecords').get(),
       adminDb.collection('digitizationCases').get(),

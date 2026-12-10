@@ -237,7 +237,11 @@ export const fetchPublicLandRecords = async (
       url += `&khataNumber=${encodeURIComponent(context.khataNumber)}`;
     }
 
-    const res = await fetch(url);
+    const res = await fetch(url, { credentials: 'include' });
+    if (res.status === 403) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Security captcha verification required. Please re-verify.');
+    }
     if (res.ok) {
       const data = await res.json();
       if (data.success && Array.isArray(data.records)) {
@@ -245,6 +249,9 @@ export const fetchPublicLandRecords = async (
       }
     }
   } catch (err) {
+    if (err instanceof Error && err.message.toLowerCase().includes('captcha')) {
+      throw err;
+    }
     console.warn('Network land record query failed, falling back to client store:', err);
   }
 

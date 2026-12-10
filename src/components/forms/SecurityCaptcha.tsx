@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
-import { RefreshCw, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
+import { useDevToolsProtection } from '@/hooks/useDevToolsProtection';
 
 const CAPTCHA_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -31,6 +32,26 @@ export const SecurityCaptcha: React.FC<SecurityCaptchaProps> = ({
   inputId = 'security-captcha-input',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [isReloading, setIsReloading] = useState(false);
+  const reloadTimerRef = useRef<number | null>(null);
+  useDevToolsProtection(true);
+
+  useEffect(() => {
+    return () => {
+      if (reloadTimerRef.current) {
+        window.clearTimeout(reloadTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleTapReload = () => {
+    if (disabled || isReloading) return;
+    setIsReloading(true);
+    onRefresh();
+    reloadTimerRef.current = window.setTimeout(() => {
+      setIsReloading(false);
+    }, 1000);
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -91,25 +112,37 @@ export const SecurityCaptcha: React.FC<SecurityCaptchaProps> = ({
         <span>Security Captcha</span>
       </label>
 
-      <div className="captcha-row">
-        <div className="captcha-canvas-wrap">
+      <div
+        className="captcha-row"
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <div
+          role="button"
+          tabIndex={disabled ? -1 : 0}
+          onClick={handleTapReload}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleTapReload();
+            }
+          }}
+          className={`captcha-canvas-wrap captcha-tap-target${isReloading ? ' captcha-reloading' : ''}`}
+          style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+          title="Tap captcha to reload"
+          aria-label="Security verification code image. Tap to reload."
+          onContextMenu={(e) => e.preventDefault()}
+          onCopy={(e) => e.preventDefault()}
+          onDragStart={(e) => e.preventDefault()}
+        >
           <canvas
             ref={canvasRef}
             width={185}
             height={44}
             className="captcha-canvas"
-            aria-label="Security verification code image"
+            aria-hidden="true"
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
           />
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={disabled}
-            className="captcha-refresh-btn"
-            title="Refresh Captcha"
-            aria-label="Refresh Captcha"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
         </div>
 
         <input
