@@ -239,6 +239,16 @@ export default function OfficerDashboardPage() {
                       <span className={`table-status-pill ${isDigitized ? 'locked' : 'review'}`}>
                         {isDigitized ? 'DIGITIZED' : c.workflowStatus}
                       </span>
+                      {!isDigitized && (
+                        <Link
+                          href={`/officer/digitization/new?caseId=${c.caseId}`}
+                          className="dashboard-action-link"
+                          style={{ backgroundColor: '#eff6ff', color: '#1d4ed8', borderColor: '#bfdbfe' }}
+                          title="Resume Auto-Saved Draft"
+                        >
+                          <span>Resume</span>
+                        </Link>
+                      )}
                       <Link
                         href={`/officer/history/${c.caseId}`}
                         className="dashboard-action-link"

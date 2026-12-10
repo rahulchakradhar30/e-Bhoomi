@@ -5,6 +5,35 @@ import { DigitizationCaseDocument, AuditTimelineEvent } from '../../types/digiti
 const DIGITIZATION_CASES_COLLECTION = 'digitizationCases';
 const LOCAL_STORAGE_KEY = 'ebhoomi_digitization_cases_cache';
 
+const IN_PROGRESS_DRAFT_STATUSES = new Set([
+  'DRAFT',
+  'CONSENT_COMPLETED',
+  'DOCUMENT_UPLOADED',
+  'PROCESSING',
+  'OCR_COMPLETED',
+  'AI_EXTRACTION_COMPLETED',
+  'PENDING_VRO_REVIEW',
+  'FIELD_VERIFICATION_PENDING',
+  'KYC_PENDING',
+  'FINAL_REVIEW',
+]);
+
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value as Record<string, any>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefined(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 function getLocalCache(): DigitizationCaseDocument[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -109,24 +138,42 @@ export async function getAssignedCasesForOfficer(
 }
 
 export async function getActiveDraftForOfficer(
-  officerId: string
+  officerId: string,
+  specificCaseId?: string
 ): Promise<DigitizationCaseDocument | null> {
+  if (specificCaseId) {
+    const exact = await getDigitizationCase(specificCaseId);
+    if (exact && IN_PROGRESS_DRAFT_STATUSES.has(exact.workflowStatus)) {
+      return exact;
+    }
+  }
+
   try {
     const q = query(
       collection(db, DIGITIZATION_CASES_COLLECTION),
-      where('createdBy', '==', officerId),
-      where('workflowStatus', '==', 'DRAFT')
+      where('createdBy', '==', officerId)
     );
     const snap = await getDocs(q);
-    if (!snap.empty) {
-      return snap.docs[0].data() as DigitizationCaseDocument;
+    const drafts = snap.docs
+      .map((d) => d.data() as DigitizationCaseDocument)
+      .filter((c) => IN_PROGRESS_DRAFT_STATUSES.has(c.workflowStatus))
+      .sort((a, b) =>
+        String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''))
+      );
+    if (drafts.length > 0) {
+      updateLocalCache(drafts[0]);
+      return drafts[0];
     }
   } catch (err) {
     console.warn('Failed to query draft case from Firestore:', err);
   }
 
-  const localCases = getLocalCache();
-  return localCases.find((c) => c.workflowStatus === 'DRAFT' && (c.createdBy === officerId || !officerId)) || null;
+  const localCases = getLocalCache()
+    .filter((c) => IN_PROGRESS_DRAFT_STATUSES.has(c.workflowStatus) && (c.createdBy === officerId || !officerId))
+    .sort((a, b) =>
+      String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''))
+    );
+  return localCases[0] || null;
 }
 
 export async function getCasesForJurisdiction(
@@ -153,11 +200,11 @@ export async function getCasesForJurisdiction(
 
 export async function createDigitizationCase(caseDoc: DigitizationCaseDocument): Promise<void> {
   const now = new Date().toISOString();
-  const preparedDoc: DigitizationCaseDocument = {
+  const preparedDoc = stripUndefined<DigitizationCaseDocument>({
     ...caseDoc,
     createdAt: caseDoc.createdAt || now,
     updatedAt: now,
-  };
+  });
 
   // 1. Immediately cache locally
   updateLocalCache(preparedDoc);
@@ -176,7 +223,11 @@ export async function saveDigitizationDraft(
 ): Promise<void> {
   if (!draftDoc.caseId) return;
   const now = new Date().toISOString();
-  const updated = { ...draftDoc, workflowStatus: 'DRAFT' as const, updatedAt: now } as DigitizationCaseDocument;
+  const updated = stripUndefined({
+    ...draftDoc,
+    workflowStatus: draftDoc.workflowStatus || ('DRAFT' as const),
+    updatedAt: now,
+  }) as DigitizationCaseDocument;
   updateLocalCache(updated);
 
   try {

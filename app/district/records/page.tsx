@@ -1,18 +1,22 @@
-
 import React from 'react';
 import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader';
-import { WorkspacePanel } from '@/components/workspace/WorkspacePanel';
-import { EmptyState } from '@/components/workspace/EmptyState';
+import { PortalCasesRegistryView } from '@/components/cases/PortalCasesRegistryView';
 
 export default function DistrictRecordsPage() {
   return (
-    <div>
+    <div className="space-y-4">
       <Breadcrumbs items={[{ label: 'District Workspace', href: '/district/dashboard' }, { label: 'District Records' }]} />
-      <WorkspaceHeader title="DISTRICT LAND RECORDS ARCHIVE" subtitle="Central Registry of Approved Land Records Across District Mandals" />
-      <WorkspacePanel>
-        <EmptyState title="District Land Registry Archive" description="All endorsed land records across district mandals will be searchable here." />
-      </WorkspacePanel>
+      <WorkspaceHeader
+        title="DISTRICT LAND RECORDS & EDIT APPROVALS"
+        subtitle="District Collector Inspection & MRO Edit Permission Governance"
+      />
+      <PortalCasesRegistryView
+        portalPrefix="/district"
+        panelTitle="DISTRICT DIGITIZED RECORDS REGISTRY"
+        panelGuidance="Open any case to inspect VRO digitized data & photos, or approve/reject MRO edit requests."
+        actionLabel="Inspect / Approve"
+      />
     </div>
   );
 }

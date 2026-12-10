@@ -86,6 +86,7 @@ export const OfficerCaseInspectionView: React.FC<{ viewerTitle: string }> = ({ v
     setStatusMsg(null);
     try {
       const token = await auth.currentUser?.getIdToken(true);
+      if (!token) throw new Error('Authentication session expired. Please sign in again.');
       const res = await fetch('/api/cases/edit-permission', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -109,6 +110,7 @@ export const OfficerCaseInspectionView: React.FC<{ viewerTitle: string }> = ({ v
     setStatusMsg(null);
     try {
       const token = await auth.currentUser?.getIdToken(true);
+      if (!token) throw new Error('Authentication session expired. Please sign in again.');
       const res = await fetch('/api/cases/edit-permission', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -132,6 +134,7 @@ export const OfficerCaseInspectionView: React.FC<{ viewerTitle: string }> = ({ v
     setStatusMsg(null);
     try {
       const token = await auth.currentUser?.getIdToken(true);
+      if (!token) throw new Error('Authentication session expired. Please sign in again.');
       const res = await fetch('/api/cases/edit-permission', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

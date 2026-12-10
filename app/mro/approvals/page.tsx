@@ -1,18 +1,22 @@
-
 import React from 'react';
 import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader';
-import { WorkspacePanel } from '@/components/workspace/WorkspacePanel';
-import { EmptyState } from '@/components/workspace/EmptyState';
+import { PortalCasesRegistryView } from '@/components/cases/PortalCasesRegistryView';
 
 export default function MroApprovalsPage() {
   return (
-    <div>
+    <div className="space-y-4">
       <Breadcrumbs items={[{ label: 'MRO Workspace', href: '/mro/dashboard' }, { label: 'Pending Approvals' }]} />
-      <WorkspaceHeader title="STATUTORY APPROVALS QUEUE" subtitle="Pending Land Record Digitizations & Mutation Orders" />
-      <WorkspacePanel>
-        <EmptyState title="No Records Awaiting Endorsement" description="Submitted land record files for Tahsildar approval will appear here." />
-      </WorkspacePanel>
+      <WorkspaceHeader
+        title="MANDAL RECORDS & APPROVALS QUEUE"
+        subtitle="Inspect Digitized Land Records, Source Documents & Request Edit Permission"
+      />
+      <PortalCasesRegistryView
+        portalPrefix="/mro"
+        panelTitle="MANDAL DIGITIZED & SUBMITTED RECORDS"
+        panelGuidance="Open any record to inspect digitized fields and VRO field photos, or request edit permission from RDO / District Collector."
+        actionLabel="Inspect / Request Edit"
+      />
     </div>
   );
 }

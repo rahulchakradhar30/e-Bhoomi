@@ -99,6 +99,7 @@ export interface DigitizationCaseDocument {
   sourceDocumentId: string;
   documentType: DocumentCategoryCode;
   workflowStatus: DigitizationWorkflowStatus;
+  currentStepIndex?: number;
   
   // Backward compatibility fields
   processingStatus?: 'NEW' | 'PROCESSING' | 'PENDING_REVIEW' | 'COMPLETED' | 'REJECTED';

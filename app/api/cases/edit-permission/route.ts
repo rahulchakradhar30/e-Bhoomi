@@ -15,15 +15,29 @@ const APPROVER_ROLES = [
 async function resolveActor(request: NextRequest) {
   const authHeader = request.headers.get('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
-  const decoded = await adminAuth.verifyIdToken(authHeader.substring(7));
+  const rawToken = authHeader.substring(7).trim();
+  if (!rawToken || rawToken === 'undefined' || rawToken === 'null') return null;
+
+  const decoded = await adminAuth.verifyIdToken(rawToken);
   let actorRole = (decoded.role as string) || '';
   let actorName = decoded.name || decoded.email || 'Officer';
+
   const offDoc = await adminDb.collection('officers').doc(decoded.uid).get();
   if (offDoc.exists) {
     const data = offDoc.data()!;
     actorRole = actorRole || data.roleId || '';
     actorName = data.name || actorName;
   }
+
+  if (!actorRole) {
+    const userDoc = await adminDb.collection('users').doc(decoded.uid).get();
+    if (userDoc.exists) {
+      const uData = userDoc.data()!;
+      actorRole = uData.role || uData.roleId || '';
+      actorName = uData.name || actorName;
+    }
+  }
+
   return { uid: decoded.uid, role: actorRole, name: actorName };
 }
 

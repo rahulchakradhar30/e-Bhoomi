@@ -36,7 +36,10 @@ export const DocumentDigitization: React.FC = () => {
   const officerId = isDemoUser ? `DEMO:${demoUser?.username || 'USER'}` : (officerProfile?.officerId || 'AP-545-VRO-00101');
 
   const [currentStepIndex, setCurrentStepIndex] = useState(1);
-  const [caseId] = useState(() => `DIG-${new Date().getFullYear()}-${Date.now().toString(36).toUpperCase()}`);
+  const [caseId, setCaseId] = useState(() => `DIG-${new Date().getFullYear()}-${Date.now().toString(36).toUpperCase()}`);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [resumedBanner, setResumedBanner] = useState<string | null>(null);
 
   // Workflow states
   const [initialConsent, setInitialConsent] = useState<VROConsentRecord | undefined>();
@@ -59,13 +62,34 @@ export const DocumentDigitization: React.FC = () => {
   // Validation flags for current step
   const [isCurrentStepValid, setIsCurrentStepValid] = useState(false);
 
-  // Try resuming draft on mount (disabled for Demo Users to ensure zero preloaded/persisted data)
+  // Try resuming draft on mount (supports ?caseId=... or latest unfinished draft; disabled for Demo Users)
   useEffect(() => {
-    if (authLoading || isDemoUser) return;
+    if (authLoading) return;
+    if (isDemoUser) {
+      setDraftHydrated(true);
+      return;
+    }
+
+    const inferStepFromDraft = (draft: DigitizationCaseDocument): number => {
+      if (draft.currentStepIndex && draft.currentStepIndex >= 1 && draft.currentStepIndex <= 8) {
+        return draft.currentStepIndex;
+      }
+      if (draft.fieldVerification && draft.fieldVerification.photos?.length >= 4) return 7;
+      if (draft.ocrResult && draft.extractedData) return 5; // Resume at AI Extraction Review
+      if (draft.documentUpload) return 4;
+      if (draft.initialConsent?.consentAccepted) return 2;
+      return 1;
+    };
+
     const checkDraft = async () => {
       try {
-        const draft = await getActiveDraftForOfficer(officerId);
+        const queryCaseId =
+          typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('caseId') || undefined
+            : undefined;
+        const draft = await getActiveDraftForOfficer(officerId, queryCaseId);
         if (draft) {
+          setCaseId(draft.caseId);
           if (draft.initialConsent) setInitialConsent(draft.initialConsent);
           if (draft.documentType) setDocumentType(draft.documentType);
           if (draft.documentUpload) setUploadRecord(draft.documentUpload);
@@ -74,9 +98,15 @@ export const DocumentDigitization: React.FC = () => {
           if (draft.corrections) setCorrections(draft.corrections);
           if (draft.checklist) setChecklist(draft.checklist);
           if (draft.fieldVerification) setFieldVerification(draft.fieldVerification);
+          if (draft.kyc) setKycRecord(draft.kyc);
+          const restoredStep = inferStepFromDraft(draft);
+          setCurrentStepIndex(restoredStep);
+          setResumedBanner(`Resumed auto-saved draft (${draft.caseId}) at Step ${restoredStep}.`);
         }
       } catch (err) {
         console.error('Error checking active draft:', err);
+      } finally {
+        setDraftHydrated(true);
       }
     };
     checkDraft();
@@ -117,13 +147,23 @@ export const DocumentDigitization: React.FC = () => {
     }
   }, [currentStepIndex, initialConsent, documentType, uploadRecord, ocrResult, structuredData, fieldVerification, finalConsent]);
 
+  const deriveDraftWorkflowStatus = (): DigitizationWorkflowStatus => {
+    if (currentStepIndex >= 8) return 'FINAL_REVIEW';
+    if (currentStepIndex >= 6 || fieldVerification) return 'FIELD_VERIFICATION_PENDING';
+    if (ocrResult && structuredData) return 'AI_EXTRACTION_COMPLETED';
+    if (uploadRecord) return 'DOCUMENT_UPLOADED';
+    if (initialConsent?.consentAccepted) return 'CONSENT_COMPLETED';
+    return 'DRAFT';
+  };
+
   const handleSaveDraft = async () => {
     const draftDoc: Partial<DigitizationCaseDocument> = {
       caseId,
       createdBy: officerId,
       assignedOfficer: officerId,
       documentType,
-      workflowStatus: 'DRAFT',
+      workflowStatus: deriveDraftWorkflowStatus(),
+      currentStepIndex,
       initialConsent,
       documentUpload: uploadRecord,
       ocrResult,
@@ -132,10 +172,12 @@ export const DocumentDigitization: React.FC = () => {
       checklist,
       fieldVerification,
       kyc: kycRecord,
+      createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
 
     try {
+      setAutoSaveStatus('saving');
       if (isDemoUser) {
         await fetch('/api/demo/workspace/cases', {
           method: 'POST',
@@ -145,10 +187,38 @@ export const DocumentDigitization: React.FC = () => {
       } else {
         await saveDigitizationDraft(draftDoc);
       }
+      setAutoSaveStatus('saved');
     } catch (err) {
       console.error('Draft save failed:', err);
+      setAutoSaveStatus('idle');
     }
   };
+
+  // Automatic Firebase Auto-Save whenever progress changes (even without clicking Save Draft)
+  useEffect(() => {
+    if (!draftHydrated || authLoading || completedCaseDoc) return;
+    if (!initialConsent?.consentAccepted && !uploadRecord && !structuredData) return;
+
+    const timer = window.setTimeout(() => {
+      handleSaveDraft();
+    }, 500);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    draftHydrated,
+    authLoading,
+    completedCaseDoc,
+    currentStepIndex,
+    initialConsent,
+    documentType,
+    uploadRecord,
+    ocrResult,
+    structuredData,
+    corrections,
+    checklist,
+    fieldVerification,
+  ]);
 
   const handleProceedNext = () => {
     if (currentStepIndex < 8) {
@@ -348,6 +418,7 @@ export const DocumentDigitization: React.FC = () => {
   };
 
   const handleResetWorkflow = () => {
+    setCaseId(`DIG-${new Date().getFullYear()}-${Date.now().toString(36).toUpperCase()}`);
     setCurrentStepIndex(1);
     setInitialConsent(undefined);
     setUploadRecord(undefined);
@@ -359,6 +430,8 @@ export const DocumentDigitization: React.FC = () => {
     setFieldVerification(undefined);
     setFinalConsent(undefined);
     setCompletedCaseDoc(undefined);
+    setResumedBanner(null);
+    setAutoSaveStatus('idle');
   };
 
   if (completedCaseDoc) {
@@ -366,7 +439,49 @@ export const DocumentDigitization: React.FC = () => {
   }
 
   return (
-    <DigitizationWorkspaceLayout
+    <div className="space-y-3">
+      {(resumedBanner || autoSaveStatus !== 'idle') && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            padding: '8px 14px',
+            borderRadius: 10,
+            backgroundColor: resumedBanner ? '#eff6ff' : '#f0fdf4',
+            border: `1px solid ${resumedBanner ? '#bfdbfe' : '#bbf7d0'}`,
+            fontSize: '0.82rem',
+            color: resumedBanner ? '#1e3a8a' : '#166534',
+          }}
+        >
+          <span style={{ fontWeight: 600 }}>
+            {resumedBanner || (autoSaveStatus === 'saving' ? 'Auto-saving progress to Firebase...' : 'Progress auto-saved to Firebase')}
+            {resumedBanner && autoSaveStatus === 'saved' && ' • Auto-saved to Firebase'}
+          </span>
+          {resumedBanner && (
+            <button
+              type="button"
+              onClick={handleResetWorkflow}
+              style={{
+                background: '#ffffff',
+                border: '1px solid #93c5fd',
+                borderRadius: 6,
+                padding: '3px 10px',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                color: '#1d4ed8',
+                cursor: 'pointer',
+              }}
+            >
+              Start Fresh
+            </button>
+          )}
+        </div>
+      )}
+
+      <DigitizationWorkspaceLayout
       currentStepIndex={currentStepIndex}
       canGoBack={currentStepIndex > 1}
       canProceed={isCurrentStepValid}
@@ -486,5 +601,6 @@ export const DocumentDigitization: React.FC = () => {
         />
       )}
     </DigitizationWorkspaceLayout>
+    </div>
   );
 };
