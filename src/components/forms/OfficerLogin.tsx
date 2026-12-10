@@ -301,39 +301,50 @@ export const OfficerLogin: React.FC = () => {
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setResetLoading(true);
     setResetSent(false);
 
+    if (!captchaCode || captchaInput.trim().toUpperCase() !== captchaCode) {
+      setError('Invalid security captcha. Please enter the code shown.');
+      refreshCaptcha();
+      return;
+    }
+
+    const input = loginId.trim();
+    if (!input) {
+      setError('Please enter your User ID.');
+      return;
+    }
+
+    setResetLoading(true);
+
     try {
-      const input = loginId.trim();
-      if (!input) {
-        setError('Please enter your Officer ID.');
-        setResetLoading(false);
+      const res = await fetch('/api/auth/resolve-login-id', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ loginId: input, purpose: 'FORGOT_PASSWORD' }),
+      });
+      const data = await res.json();
+
+      if (input.includes('@')) {
+        if (!res.ok || !data.isAdmin || !data.email) {
+          setError(data?.message || 'Email recovery is allowed only for System Administrators. Please enter your User ID.');
+          refreshCaptcha();
+          return;
+        }
+        await requestPasswordReset(data.email);
+        setResetSent(true);
         return;
       }
 
-      let targetEmail = input.includes('@') ? input.toLowerCase() : '';
-
-      if (!targetEmail) {
-        const res = await fetch('/api/auth/resolve-login-id', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ loginId: input }),
-        });
-        const data = await res.json();
-        if (res.ok && data.email) {
-          targetEmail = data.email;
-        }
+      if (res.ok && data.email) {
+        await requestPasswordReset(data.email);
       }
-
-      if (targetEmail) {
-        await requestPasswordReset(targetEmail);
-      }
+      setResetSent(true);
     } catch {
       // Processed confidentially
+      setResetSent(true);
     } finally {
       setResetLoading(false);
-      setResetSent(true);
     }
   };
 
@@ -459,6 +470,15 @@ export const OfficerLogin: React.FC = () => {
             />
           </div>
 
+          <SecurityCaptcha
+            code={captchaCode}
+            value={captchaInput}
+            onChange={setCaptchaInput}
+            onRefresh={refreshCaptcha}
+            disabled={resetLoading}
+            inputId="forgot-password-captcha"
+          />
+
           {resetSent && (
             <div style={{
               display: 'flex', alignItems: 'center', gap: 8,
@@ -503,6 +523,7 @@ export const OfficerLogin: React.FC = () => {
                 setMode('LOGIN');
                 setError(null);
                 setResetSent(false);
+                refreshCaptcha();
               }}
               style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 13, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
             >
@@ -560,6 +581,7 @@ export const OfficerLogin: React.FC = () => {
                     setMode('FORGOT_PASSWORD');
                     setError(null);
                     setResetSent(false);
+                    refreshCaptcha();
                   }}
                   style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
                 >

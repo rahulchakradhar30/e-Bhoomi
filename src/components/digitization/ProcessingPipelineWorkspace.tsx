@@ -264,6 +264,10 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
   const norm = job?.normalizedRepresentation;
   const llamaResult = job?.llamaResult;
   const groqRecord = job?.groqResult?.extractedRecord;
+  const isCompleted = job?.overallStatus === 'READY_FOR_VALIDATION';
+  const progressPct = isCompleted
+    ? 100
+    : Math.min(95, Math.round((currentStageIndex / stages.length) * 100));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -273,15 +277,20 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Header Progress & Controls */}
-          <div className="digi-proc-header">
+          <div className="digi-proc-header digi-proc-header-enhanced">
             <div className="digi-proc-header-left">
               <div className="digi-proc-icon-box">
-                <Cpu className="w-6 h-6 animate-pulse" />
+                <Cpu className={`w-6 h-6 ${!isCompleted && !errorMsg ? 'animate-pulse' : ''}`} />
               </div>
               <div className="digi-proc-title-group">
-                <span className="digi-proc-job-ref">
-                  PIPELINE JOB REF: {job?.processingId || 'INITIALIZING'}
-                </span>
+                <div className="digi-proc-ref-row">
+                  <span className="digi-proc-job-ref">
+                    JOB REF: {job?.processingId || 'INITIALIZING'}
+                  </span>
+                  <span className="digi-proc-file-pill">
+                    {uploadRecord.originalFileName || 'Uploaded Scan'} • {uploadRecord.pageCount || 1} pg
+                  </span>
+                </div>
                 <h3 className="digi-proc-main-title">
                   OPENCV + LLAMA + GROQ PIPELINE ENGINE
                 </h3>
@@ -322,17 +331,24 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
           {/* Authoritative Pipeline Stage Progress Box */}
           <div className="digi-proc-stages-card">
             <div className="digi-proc-stages-header">
-              <span className="digi-proc-stages-title">AUTHORITATIVE PROCESSING PIPELINE STAGES</span>
-              <span className="digi-proc-stage-badge">
-                Stage {Math.min(8, currentStageIndex + 1)} of 8
+              <div>
+                <span className="digi-proc-stages-title">AUTHORITATIVE PROCESSING PIPELINE STAGES</span>
+                <div className="digi-proc-progress-track">
+                  <div
+                    className={`digi-proc-progress-fill ${isCompleted ? 'is-complete' : ''}`}
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              </div>
+              <span className={`digi-proc-stage-badge ${isCompleted ? 'is-complete' : ''}`}>
+                {isCompleted ? 'Completed • 100%' : `Stage ${Math.min(8, currentStageIndex + 1)} of 8 • ${progressPct}%`}
               </span>
             </div>
 
-            <div className="digi-proc-stages-list">
+            <div className="digi-proc-stages-list digi-proc-stages-grid">
               {stages.map((label, idx) => {
-                const isDone = currentStageIndex > idx;
-                const isCurrent = currentStageIndex === idx && job?.overallStatus !== 'READY_FOR_VALIDATION';
-                const isPending = !isDone && !isCurrent;
+                const isDone = isCompleted || currentStageIndex > idx;
+                const isCurrent = !isCompleted && currentStageIndex === idx;
                 return (
                   <div
                     key={idx}
@@ -351,6 +367,9 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
                     )}
                     <span className="digi-proc-stage-text">
                       {label}
+                    </span>
+                    <span className={`digi-proc-status-chip ${isDone ? 'done' : isCurrent ? 'active' : 'pending'}`}>
+                      {isDone ? 'Done' : isCurrent ? 'Running' : 'Queued'}
                     </span>
                   </div>
                 );
@@ -408,28 +427,28 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
 
                   <div className="digi-proc-data-grid">
                     <div className="digi-proc-data-cell">
-                      <span className="digi-proc-cell-label">PATTADAR / OWNER:</span>
-                      <span className="digi-proc-cell-val">{groqRecord?.ownerName || 'null'}</span>
+                      <span className="digi-proc-cell-label">PATTADAR / OWNER</span>
+                      <span className="digi-proc-cell-val">{groqRecord?.ownerName || 'Not detected'}</span>
                     </div>
                     <div className="digi-proc-data-cell">
-                      <span className="digi-proc-cell-label">SURVEY NUMBER:</span>
-                      <span className="digi-proc-cell-val">{groqRecord?.surveyNumber || 'null'}</span>
+                      <span className="digi-proc-cell-label">SURVEY NUMBER</span>
+                      <span className="digi-proc-cell-val">{groqRecord?.surveyNumber || 'Not detected'}</span>
                     </div>
                     <div className="digi-proc-data-cell">
-                      <span className="digi-proc-cell-label">KHATA NUMBER:</span>
-                      <span className="digi-proc-cell-val">{groqRecord?.khataNumber || 'null'}</span>
+                      <span className="digi-proc-cell-label">KHATA NUMBER</span>
+                      <span className="digi-proc-cell-val">{groqRecord?.khataNumber || 'Not detected'}</span>
                     </div>
                     <div className="digi-proc-data-cell">
-                      <span className="digi-proc-cell-label">EXTENT (ACRES):</span>
-                      <span className="digi-proc-cell-val">{groqRecord?.extentAcres || 'null'}</span>
+                      <span className="digi-proc-cell-label">EXTENT (ACRES)</span>
+                      <span className="digi-proc-cell-val">{groqRecord?.extentAcres || 'Not detected'}</span>
                     </div>
                     <div className="digi-proc-data-cell">
-                      <span className="digi-proc-cell-label">VILLAGE / MANDAL:</span>
-                      <span className="digi-proc-cell-val">{groqRecord?.villageName || 'null'} / {groqRecord?.mandalName || 'null'}</span>
+                      <span className="digi-proc-cell-label">VILLAGE / MANDAL</span>
+                      <span className="digi-proc-cell-val">{groqRecord?.villageName || '—'} / {groqRecord?.mandalName || '—'}</span>
                     </div>
                     <div className="digi-proc-data-cell">
-                      <span className="digi-proc-cell-label">LAND CLASSIFICATION:</span>
-                      <span className="digi-proc-cell-val">{groqRecord?.landClassification || 'null'}</span>
+                      <span className="digi-proc-cell-label">LAND CLASSIFICATION</span>
+                      <span className="digi-proc-cell-val">{groqRecord?.landClassification || 'Not detected'}</span>
                     </div>
                   </div>
                 </div>

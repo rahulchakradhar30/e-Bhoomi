@@ -36,7 +36,7 @@ function checkRateLimit(loginId: string): boolean {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { loginId } = body as { loginId: string };
+    const { loginId, purpose } = body as { loginId: string; purpose?: string };
 
     if (!loginId || typeof loginId !== 'string' || loginId.trim().length < 2) {
       return NextResponse.json(
@@ -110,6 +110,18 @@ export async function POST(request: NextRequest) {
     }
 
     const resolvedEmail = docData.officialEmail || docData.email || docData.userEmail;
+    const roleId = docData.roleId || docData.role || null;
+    const isAdminAccount = roleId === 'SYSTEM_ADMIN' || roleId === 'ADMIN';
+
+    if (purpose === 'FORGOT_PASSWORD' && trimmed.includes('@') && !isAdminAccount) {
+      return NextResponse.json(
+        {
+          code: 'resolve/admin-email-only',
+          message: 'Email recovery is allowed only for System Administrators. Please enter your User ID.',
+        },
+        { status: 403 }
+      );
+    }
 
     if (!resolvedEmail) {
       return NextResponse.json(
@@ -121,6 +133,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       email: resolvedEmail,
+      isAdmin: isAdminAccount,
     });
 
   } catch (error) {

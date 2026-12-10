@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { KeyRound, ShieldCheck, CheckCircle2, AlertCircle, Lock, Eye, EyeOff } from 'lucide-react';
 import { DEFAULT_PASSWORD_POLICY } from '@/services/authService';
@@ -10,6 +10,7 @@ import { updateOfficerProfile } from '@/lib/services/officerService';
 import { updateUserProfile } from '@/lib/services/userService';
 import { useCurrentUser } from '@/context/AuthContext';
 import { signOut } from '@/lib/services/authService';
+import { SecurityCaptcha, generateCaptchaCode } from './SecurityCaptcha';
 
 export const PasswordChangeForm: React.FC = () => {
   const router = useRouter();
@@ -25,11 +26,30 @@ export const PasswordChangeForm: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  // Captcha state (initialized client-side to prevent hydration mismatch)
+  const [captchaCode, setCaptchaCode] = useState('');
+  const [captchaInput, setCaptchaInput] = useState('');
+
+  const refreshCaptcha = () => {
+    setCaptchaCode(generateCaptchaCode());
+    setCaptchaInput('');
+  };
+
+  useEffect(() => {
+    setCaptchaCode(generateCaptchaCode());
+  }, []);
+
   const isSystemAdmin = officerProfile?.roleId === 'SYSTEM_ADMIN' || officerProfile?.roleId === 'STATE_ADMIN' || userProfile?.role === 'SYSTEM_ADMIN' || userProfile?.role === 'STATE_ADMIN';
 
   const handleInitiatePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!captchaCode || captchaInput.trim().toUpperCase() !== captchaCode) {
+      setError('Invalid security captcha. Please enter the code shown.');
+      refreshCaptcha();
+      return;
+    }
 
     if (newPassword !== confirmPassword) {
       setError('Passwords do not match.');
@@ -213,6 +233,15 @@ export const PasswordChangeForm: React.FC = () => {
               <li>Must contain numbers and special symbols</li>
             </ul>
           </div>
+
+          <SecurityCaptcha
+            code={captchaCode}
+            value={captchaInput}
+            onChange={setCaptchaInput}
+            onRefresh={refreshCaptcha}
+            disabled={loading}
+            inputId="change-password-captcha"
+          />
 
           <button 
             type="submit" 
