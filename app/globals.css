@@ -7376,3 +7376,248 @@ h1, h2, h3, h4, h5, h6 {
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(11, 45, 82, 0.24);
 }
+
+/* ==========================================================================
+   MOBILE OPTIMIZATION LAYER (<= 768px & <= 480px)
+   Desktop & Laptop layouts (> 768px) remain completely locked & unchanged.
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  /* Public Header & Navigation */
+  .gov-header-main {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .header-right-actions {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  /* Homepage Public Search Card */
+  .public-search-card {
+    padding: 1.15rem 1rem !important;
+    border-radius: 12px !important;
+  }
+
+  .step-action-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .step-action-bar .gov-nav-btn {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  /* Modern Login Card */
+  .simple-login-section {
+    padding: 4.5rem 0.85rem 2.25rem;
+  }
+
+  .modern-login-card {
+    padding: 3.25rem 1.25rem 1.75rem;
+    border-radius: 18px;
+  }
+
+  .modern-login-avatar {
+    width: 80px;
+    height: 80px;
+    top: -40px;
+    border-width: 6px;
+  }
+
+  .modern-login-avatar img {
+    width: 54px;
+    height: 54px;
+  }
+
+  /* Portal Topbar & Mobile Drawer */
+  .mobile-menu-toggle-btn {
+    min-width: 42px;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+  }
+
+  .portal-sidebar-drawer {
+    background: linear-gradient(180deg, #0b2240 0%, #08182e 100%) !important;
+    height: 100dvh;
+    max-width: 82vw;
+  }
+
+  .officer-user-badge.modern-user-pill {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .user-action-buttons {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  /* Portal Workspace Containers */
+  .portal-workspace-main {
+    padding: 0.9rem 0.75rem 2rem;
+  }
+
+  .portal-workspace-main > .content-container {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .portal-workspace-main .dashboard-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .portal-workspace-main .dashboard-title-row .new-digitization-btn {
+    width: 100%;
+    justify-content: center;
+    min-height: 42px;
+  }
+
+  .portal-workspace-main .dashboard-main-title {
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
+
+  .portal-workspace-main .jurisdiction-bar {
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    padding: 0.65rem 0.85rem;
+    gap: 0.35rem;
+  }
+
+  /* Native Analytics Dashboard Grids */
+  .native-mini-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .native-gradient-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .native-gradient-card {
+    min-height: 126px;
+    padding: 0.85rem 0.9rem;
+  }
+
+  .native-grad-value {
+    font-size: 1.55rem;
+  }
+
+  .native-pies-grid {
+    grid-template-columns: 1fr;
+    gap: 0.85rem;
+  }
+
+  .native-distribution-card {
+    padding: 1rem;
+  }
+
+  /* Operational Split & Queue Cards */
+  .portal-workspace-main .operational-split-grid {
+    grid-template-columns: 1fr;
+    gap: 0.9rem;
+  }
+
+  .portal-workspace-main .dashboard-queue-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+
+  .portal-workspace-main .digi-panel-body {
+    padding: 0.9rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Horizontal Scrollable Tables inside Portals */
+  .portal-workspace-main .table-responsive-wrapper {
+    padding: 0.85rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .portal-workspace-main table {
+    min-width: 620px;
+  }
+
+  .portal-workspace-main thead th,
+  .portal-workspace-main tbody td {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.8rem;
+  }
+
+  /* Digitization Pipeline & Wizard Mobile Fit */
+  .digi-wizard-actions,
+  .digi-footer-actions {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .digi-wizard-actions button,
+  .digi-footer-actions button {
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 480px) {
+  .native-mini-strip,
+  .native-gradient-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .native-pie-body {
+    flex-direction: column-reverse;
+    align-items: center;
+    text-align: left;
+  }
+
+  .native-pie-legend {
+    width: 100%;
+  }
+
+  .captcha-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .captcha-canvas-wrap {
+    align-self: flex-start;
+  }
+
+  .captcha-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .contextual-app-title {
+    font-size: 0.9rem;
+  }
+
+  .contextual-app-scope {
+    font-size: 0.68rem;
+  }
+}
