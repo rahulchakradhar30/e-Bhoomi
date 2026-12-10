@@ -1,11 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import React, { useState } from 'react';
 import { GovernmentHeader } from '@/components/government/GovernmentHeader';
 import { TopBar } from '@/components/navigation/TopBar';
 import { Sidebar, NavItem } from '@/components/navigation/Sidebar';
-import { Breadcrumbs, BreadcrumbItem } from '@/components/navigation/Breadcrumbs';
 import { Footer } from '@/components/government/Footer';
 
 interface PortalShellProps {
@@ -26,31 +24,6 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   banner,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const pathname = usePathname();
-
-  const breadcrumbItems = useMemo<BreadcrumbItem[]>(() => {
-    const dashboardItem = navItems[0];
-    const items: BreadcrumbItem[] = [
-      {
-        label: roleTitle,
-        href: dashboardItem?.href,
-      },
-    ];
-
-    const matchedNav = navItems.find(
-      (item) =>
-        pathname === item.href ||
-        (item.href !== dashboardItem?.href && pathname.startsWith(`${item.href}/`))
-    );
-
-    if (matchedNav && matchedNav.href !== dashboardItem?.href) {
-      items.push({ label: matchedNav.label });
-    } else if (pathname === dashboardItem?.href) {
-      items.push({ label: 'Dashboard' });
-    }
-
-    return items;
-  }, [navItems, pathname, roleTitle]);
 
   return (
     <div className="portal-shell-root">
@@ -75,9 +48,6 @@ export const PortalShell: React.FC<PortalShellProps> = ({
 
         <main className="portal-main-content portal-workspace-main">
           <div className="content-container officer-dashboard-main">
-            <div className="portal-breadcrumb-bar no-print">
-              <Breadcrumbs items={breadcrumbItems} />
-            </div>
             {banner}
             {children}
           </div>
