@@ -24,15 +24,29 @@ import {
   MapPin,
   Calendar,
   Layers,
+  PlayCircle,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+
+const AUTO_SAVED_STATUSES = new Set([
+  'DRAFT',
+  'CONSENT_COMPLETED',
+  'DOCUMENT_UPLOADED',
+  'PROCESSING',
+  'OCR_COMPLETED',
+  'AI_EXTRACTION_COMPLETED',
+  'PENDING_VRO_REVIEW',
+  'FIELD_VERIFICATION_PENDING',
+  'KYC_PENDING',
+  'FINAL_REVIEW',
+]);
 
 export const DigitizationHistoryArchive: React.FC = () => {
   const { officerProfile, isDemoUser, demoUser, isLoading: authLoading } = useCurrentUser();
   const [cases, setCases] = useState<DigitizationCaseDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'DIGITIZED' | 'PENDING_HIGHER_REVIEW'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'AUTO_SAVED' | 'DIGITIZED' | 'PENDING_HIGHER_REVIEW'>('ALL');
 
   const officerId = isDemoUser ? `DEMO:${demoUser?.username || 'USER'}` : (officerProfile?.officerId || 'AP-545-VRO-00101');
 
@@ -46,15 +60,13 @@ export const DigitizationHistoryArchive: React.FC = () => {
           if (res.ok) {
             const data = await res.json();
             const demoCases: DigitizationCaseDocument[] = Array.isArray(data?.cases) ? data.cases : [];
-            setCases(demoCases.filter((c) => c.workflowStatus !== 'DRAFT'));
+            setCases(demoCases);
           } else {
             setCases([]);
           }
         } else {
           const data = await getAssignedCasesForOfficer(officerId);
-          // Exclude drafts, show only submitted / processed / digitized cases
-          const submittedCases = data.filter((c) => c.workflowStatus !== 'DRAFT');
-          setCases(submittedCases);
+          setCases(data);
         }
       } catch (err) {
         console.error('Failed to load digitization history:', err);
@@ -79,6 +91,7 @@ export const DigitizationHistoryArchive: React.FC = () => {
 
     const matchesStatus =
       statusFilter === 'ALL' ||
+      (statusFilter === 'AUTO_SAVED' && AUTO_SAVED_STATUSES.has(c.workflowStatus)) ||
       (statusFilter === 'DIGITIZED' && (c.workflowStatus === 'DIGITIZED' || c.workflowStatus === 'FINAL_SUBMITTED')) ||
       (statusFilter === 'PENDING_HIGHER_REVIEW' && c.workflowStatus === 'PENDING_HIGHER_REVIEW');
 
@@ -86,6 +99,7 @@ export const DigitizationHistoryArchive: React.FC = () => {
   });
 
   const totalArchived = cases.length;
+  const autoSavedCount = cases.filter((c) => AUTO_SAVED_STATUSES.has(c.workflowStatus)).length;
   const fullyDigitized = cases.filter((c) => c.workflowStatus === 'DIGITIZED' || c.workflowStatus === 'FINAL_SUBMITTED').length;
   const pendingReview = cases.filter((c) => c.workflowStatus === 'PENDING_HIGHER_REVIEW').length;
   const avgConfidence =
@@ -220,6 +234,13 @@ export const DigitizationHistoryArchive: React.FC = () => {
               className={`filter-toggle-btn ${statusFilter === 'ALL' ? 'active' : ''}`}
             >
               All ({cases.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('AUTO_SAVED')}
+              className={`filter-toggle-btn ${statusFilter === 'AUTO_SAVED' ? 'active' : ''}`}
+            >
+              Auto-Saved ({autoSavedCount})
             </button>
             <button
               type="button"
@@ -367,35 +388,54 @@ export const DigitizationHistoryArchive: React.FC = () => {
 
                       {/* Status */}
                       <td>
-                        <span
-                          className={`table-status-pill ${
-                            isDigitized ? 'locked' : 'review'
-                          }`}
-                        >
-                          {isDigitized ? (
-                            <>
-                              <Lock className="w-3 h-3" />
-                              DIGITIZED (LOCKED)
-                            </>
-                          ) : (
-                            <>
-                              <Clock className="w-3 h-3" />
-                              PENDING HIGHER REVIEW
-                            </>
-                          )}
-                        </span>
+                        {AUTO_SAVED_STATUSES.has(c.workflowStatus) ? (
+                          <span className="table-status-pill review">
+                            <Clock className="w-3 h-3" />
+                            AUTO-SAVED{c.currentStepIndex ? ` (STEP ${c.currentStepIndex}/8)` : ''}
+                          </span>
+                        ) : (
+                          <span
+                            className={`table-status-pill ${
+                              isDigitized ? 'locked' : 'review'
+                            }`}
+                          >
+                            {isDigitized ? (
+                              <>
+                                <Lock className="w-3 h-3" />
+                                DIGITIZED (LOCKED)
+                              </>
+                            ) : (
+                              <>
+                                <Clock className="w-3 h-3" />
+                                PENDING HIGHER REVIEW
+                              </>
+                            )}
+                          </span>
+                        )}
                       </td>
 
-                      {/* Action -> Navigates to dedicated page */}
+                      {/* Action -> Resume auto-saved or View Detail */}
                       <td style={{ textAlign: 'center' }}>
-                        <Link
-                          href={`/officer/history/${c.caseId}`}
-                          className="table-view-btn"
-                          title="Open full dedicated Government Land Record Certificate & Audit page"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>View Detail</span>
-                        </Link>
+                        {AUTO_SAVED_STATUSES.has(c.workflowStatus) ? (
+                          <Link
+                            href={`/officer/digitization/new?caseId=${c.caseId}`}
+                            className="table-view-btn"
+                            style={{ backgroundColor: '#eff6ff', color: '#1d4ed8', borderColor: '#bfdbfe' }}
+                            title="Resume this auto-saved application from where you left off"
+                          >
+                            <PlayCircle className="w-3.5 h-3.5" />
+                            <span>Resume</span>
+                          </Link>
+                        ) : (
+                          <Link
+                            href={`/officer/history/${c.caseId}`}
+                            className="table-view-btn"
+                            title="Open full dedicated Government Land Record Certificate & Audit page"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Detail</span>
+                          </Link>
+                        )}
                       </td>
                     </tr>
                   );

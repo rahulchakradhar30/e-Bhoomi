@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { WorkspacePanel } from '@/components/workspace/WorkspacePanel';
 import { DocumentCategoryCode } from '@/config/digitizationSchemas';
 import { DocumentUploadRecord } from '@/types/digitizationCase';
@@ -15,13 +15,15 @@ import {
   FileText,
   RotateCcw,
   ShieldAlert,
-  ArrowRight,
   Eye,
   Info,
   Sparkles,
   CheckSquare,
+  Loader2,
+  ScanLine,
 } from 'lucide-react';
 import { DocumentViewer } from '@/components/documents/DocumentViewer';
+import { useCurrentUser } from '@/context/AuthContext';
 
 interface ProcessingPipelineWorkspaceProps {
   uploadRecord: DocumentUploadRecord;
@@ -36,11 +38,13 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
   onPipelineCompleted,
   onRetryUpload,
 }) => {
+  const { isDemoUser } = useCurrentUser();
   const [job, setJob] = useState<DocumentProcessingJob | null>(null);
   const [currentStageIndex, setCurrentStageIndex] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [activeTextTab, setActiveTextTab] = useState<'extracted' | 'structured' | 'checklist'>('extracted');
+  const notifiedRef = useRef(false);
 
   const stages = [
     'Document Upload & Storage Reference Verified (Original Scan Preserved)',
@@ -54,6 +58,7 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
   ];
 
   const executePipeline = async () => {
+    notifiedRef.current = false;
     setErrorMsg(null);
     setCurrentStageIndex(0);
 
@@ -269,6 +274,118 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
     ? 100
     : Math.min(95, Math.round((currentStageIndex / stages.length) * 100));
 
+  useEffect(() => {
+    if (isCompleted && norm && !notifiedRef.current) {
+      notifiedRef.current = true;
+      onPipelineCompleted(norm);
+    }
+  }, [isCompleted, norm, onPipelineCompleted]);
+
+  // Officers see a clean scanning/loading view without internal AI pipeline stages
+  if (!isDemoUser) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <WorkspacePanel
+          title="DOCUMENT SCANNING & DIGITIZATION"
+          guidance="Scanning the uploaded land record and preparing fields for officer verification."
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '16px 8px' }}>
+            {!isCompleted && !errorMsg && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  textAlign: 'center',
+                  padding: '32px 16px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  gap: '14px',
+                }}
+              >
+                <div
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: '9999px',
+                    backgroundColor: '#eff6ff',
+                    color: '#0b2d52',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: '2px solid #bfdbfe',
+                  }}
+                >
+                  <ScanLine className="w-8 h-8 animate-pulse" />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>
+                    Scanning &amp; Processing Document...
+                  </h3>
+                  <p style={{ margin: '6px 0 0', fontSize: '0.85rem', color: '#64748b' }}>
+                    {uploadRecord.originalFileName || 'Uploaded Scan'} • Please wait while the record is scanned.
+                  </p>
+                </div>
+                <div className="digi-proc-progress-track" style={{ width: 280 }}>
+                  <div className="digi-proc-progress-fill" style={{ width: `${Math.max(12, progressPct)}%` }} />
+                </div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', fontWeight: 600, color: '#0b2d52' }}>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Scanning in progress ({progressPct}%)</span>
+                </div>
+              </div>
+            )}
+
+            {isCompleted && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  textAlign: 'center',
+                  padding: '28px 16px',
+                  backgroundColor: '#f0fdf4',
+                  border: '1px solid #bbf7d0',
+                  borderRadius: '12px',
+                  gap: '14px',
+                }}
+              >
+                <CheckCircle2 className="w-11 h-11 text-green-600" />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#166534' }}>
+                    Document Scan Complete
+                  </h3>
+                  <p style={{ margin: '6px 0 0', fontSize: '0.85rem', color: '#15803d' }}>
+                    Record fields have been prepared. Click &ldquo;Proceed to AI Review&rdquo; below to continue.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {errorMsg && (
+              <div className="digi-proc-error-box">
+                <div className="digi-proc-error-title">
+                  <AlertTriangle className="w-5 h-5 text-red-600" />
+                  <span>Document Scan Error</span>
+                </div>
+                <p className="digi-proc-error-msg">{errorMsg}</p>
+                <div className="digi-proc-error-actions">
+                  <button type="button" onClick={executePipeline} className="digi-btn-retry">
+                    Retry Scan
+                  </button>
+                  <button type="button" onClick={onRetryUpload} className="digi-btn-reupload">
+                    Re-upload Document
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </WorkspacePanel>
+      </div>
+    );
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <WorkspacePanel
@@ -453,18 +570,6 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
                   </div>
                 </div>
               )}
-
-              {/* Final Proceed Action Button */}
-              <div style={{ paddingTop: '16px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  onClick={() => norm && onPipelineCompleted(norm)}
-                  className="digi-btn-proceed"
-                >
-                  <span>Proceed to Officer Verification & Review</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
             </div>
           )}
 
