@@ -405,7 +405,7 @@ export const KYCStep: React.FC<KYCStepProps> = ({
 
               {/* STAGE 1: Aadhaar + Email Input */}
               {stage === 'INPUT' && (
-                <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <form key="kyc-stage-input" onSubmit={handleSendOtp} className="eb-motion-blur-slide" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div
                     style={{
                       display: 'grid',
@@ -616,7 +616,7 @@ export const KYCStep: React.FC<KYCStepProps> = ({
 
               {/* STAGE 2: OTP Verification */}
               {stage === 'OTP' && (
-                <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+                <form key="kyc-stage-otp" onSubmit={handleVerifyOtp} className="eb-motion-blur-slide" style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
                   <div
                     style={{
                       padding: '14px 18px',
@@ -773,6 +773,8 @@ export const KYCStep: React.FC<KYCStepProps> = ({
               {/* STAGE 3: Verified Aadhaar e-KYC Card */}
               {stage === 'VERIFIED' && (
                 <div
+                  key="kyc-stage-verified"
+                  className="eb-motion-blur-slide"
                   style={{
                     borderRadius: '10px',
                     border: '2px solid #16a34a',

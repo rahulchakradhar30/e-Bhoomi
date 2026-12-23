@@ -7621,3 +7621,94 @@ h1, h2, h3, h4, h5, h6 {
     font-size: 0.68rem;
   }
 }
+
+/* ==========================================================================
+   e-Bhoomi Motion Blur Transitions & Skeleton Loading System
+   ========================================================================== */
+
+@keyframes ebhoomiMotionBlurIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+    filter: blur(8px);
+  }
+  55% {
+    opacity: 0.88;
+    transform: translateY(2px) scale(0.998);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes ebhoomiMotionBlurSlide {
+  0% {
+    opacity: 0;
+    transform: translateX(16px);
+    filter: blur(6px);
+  }
+  60% {
+    opacity: 0.9;
+    transform: translateX(2px);
+    filter: blur(1.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes ebhoomiSkeletonShimmer {
+  0% {
+    background-position: -200% 0;
+    filter: blur(0.35px);
+  }
+  50% {
+    filter: blur(0.6px);
+  }
+  100% {
+    background-position: 200% 0;
+    filter: blur(0.35px);
+  }
+}
+
+.eb-motion-blur-in {
+  animation: ebhoomiMotionBlurIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.eb-motion-blur-slide {
+  animation: ebhoomiMotionBlurSlide 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.eb-skeleton {
+  background: linear-gradient(
+    90deg,
+    #e2e8f0 0%,
+    #f1f5f9 35%,
+    #ffffff 50%,
+    #f1f5f9 65%,
+    #e2e8f0 100%
+  );
+  background-size: 200% 100%;
+  animation: ebhoomiSkeletonShimmer 1.5s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eb-motion-blur-in,
+  .eb-motion-blur-slide {
+    animation: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
+  .eb-skeleton {
+    animation: none !important;
+    filter: none !important;
+  }
+}

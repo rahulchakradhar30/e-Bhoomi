@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useCurrentUser } from '../../context/AuthContext';
 import { UserRole } from '../../types/role';
+import { SkeletonBlock, SkeletonCard } from '../ui/Skeleton';
 
 interface RouteGuardProps {
   children: React.ReactNode;
@@ -34,35 +35,26 @@ export const RouteGuard: React.FC<RouteGuardProps> = ({
 
   if (isLoading) {
     return (
-      <div 
+      <div
         style={{
+          minHeight: '100vh',
+          width: '100%',
+          backgroundColor: '#f8fafc',
+          padding: '24px',
           display: 'flex',
           flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100vh',
-          width: '100vw',
-          backgroundColor: '#f8fafc',
-          fontFamily: 'system-ui, sans-serif'
+          gap: '20px',
+          maxWidth: '1100px',
+          margin: '0 auto',
         }}
       >
-        <div 
-          style={{
-            border: '4px solid #cbd5e1',
-            borderTop: '4px solid #059669',
-            borderRadius: '50%',
-            width: '40px',
-            height: '40px',
-            animation: 'spin 1s linear infinite'
-          }}
-        />
-        <style dangerouslySetInnerHTML={{__html: `
-          @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
-        `}} />
-        <p style={{ marginTop: '16px', color: '#475569', fontWeight: 500 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '12px', borderBottom: '1px solid #e2e8f0' }}>
+          <SkeletonBlock width={220} height={28} />
+          <SkeletonBlock width={140} height={32} borderRadius={999} />
+        </div>
+        <SkeletonCard lines={4} />
+        <SkeletonCard lines={3} />
+        <p style={{ textAlign: 'center', color: '#64748b', fontSize: '0.82rem', fontWeight: 600 }}>
           Securing e-Bhoomi Session...
         </p>
       </div>

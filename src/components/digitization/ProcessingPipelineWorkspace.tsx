@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { DocumentViewer } from '@/components/documents/DocumentViewer';
 import { useCurrentUser } from '@/context/AuthContext';
+import { SkeletonPipelineProcessing } from '@/components/ui/Skeleton';
 
 interface ProcessingPipelineWorkspaceProps {
   uploadRecord: DocumentUploadRecord;
@@ -440,6 +441,10 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
                   <span>Scanning in progress ({progressPct}%)</span>
                 </div>
               </div>
+            )}
+
+            {!isCompleted && !errorMsg && (
+              <SkeletonPipelineProcessing />
             )}
 
             {isCompleted && (

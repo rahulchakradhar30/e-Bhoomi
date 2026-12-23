@@ -30,6 +30,7 @@ import { createLandRecord } from '@/lib/services/landRecordService';
 import { LandRecordDocument } from '@/types/landRecord';
 import { getRevenueDivisions, getSubdistricts, getVillages, getSachivalayams, getSachivalayamsForVillage } from '@/services/administrativeDataService';
 import { useCurrentUser } from '@/context/AuthContext';
+import { SkeletonCard } from '@/components/ui/Skeleton';
 
 export const DocumentDigitization: React.FC = () => {
   const { officerProfile, isDemoUser, demoUser, isLoading: authLoading } = useCurrentUser();
@@ -489,6 +490,10 @@ export const DocumentDigitization: React.FC = () => {
       onProceed={handleProceedNext}
       onSaveDraft={handleSaveDraft}
     >
+      {!draftHydrated ? (
+        <SkeletonCard lines={5} />
+      ) : (
+        <div key={`step-${currentStepIndex}`} className="eb-motion-blur-in">
       {/* Step 1: VRO Consent */}
       {currentStepIndex === 1 && (
         <VROConsentStep
@@ -604,6 +609,8 @@ export const DocumentDigitization: React.FC = () => {
           }}
           onValidityChange={(valid) => setIsCurrentStepValid(valid)}
         />
+      )}
+        </div>
       )}
     </DigitizationWorkspaceLayout>
     </div>
