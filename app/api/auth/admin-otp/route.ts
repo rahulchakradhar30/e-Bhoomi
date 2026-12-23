@@ -6,21 +6,36 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { adminAuth, adminDb } from '@/lib/firebase/admin-init';
 import { sendAdminOtpEmail } from '@/lib/email/emailService';
 import { logDemoAuditEvent } from '@/lib/demo/demoAudit';
 import { getClientIp } from '@/lib/demo/demoCrypto';
+import { enforceIpRateLimit } from '@/lib/security/rateLimiter';
 
 const OTP_TTL_SECONDS = 300; // 5 minutes
+const WINDOW_15_MIN_MS = 15 * 60 * 1000;
 
 function generateOtp(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return crypto.randomInt(100000, 999999).toString();
+}
+
+function hashAdminOtp(uid: string, otp: string): string {
+  return crypto.createHash('sha256').update(`${uid}:${otp}`).digest('hex');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST — Step 1: validate email+password, issue OTP, send email
 // ─────────────────────────────────────────────────────────────────────────────
 export async function POST(request: NextRequest) {
+  const limited = enforceIpRateLimit(request, 'admin-otp:send', {
+    maxRequests: 5,
+    windowMs: WINDOW_15_MIN_MS,
+    cooldownMs: 30_000,
+    message: 'Too many admin OTP requests. Please wait before requesting another code.',
+  });
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const { idToken } = body as { idToken: string };
@@ -70,7 +85,7 @@ export async function POST(request: NextRequest) {
     await adminDb.collection('adminOtpSessions').doc(decoded.uid).set({
       uid: decoded.uid,
       email,
-      otpHash: otp, // In production: store bcrypt hash. For MVP: store plaintext.
+      otpHash: hashAdminOtp(decoded.uid, otp),
       expiresAt,
       attempts: 0,
       createdAt: new Date().toISOString(),
@@ -104,6 +119,13 @@ export async function POST(request: NextRequest) {
 // PUT — Step 2: verify OTP, return success
 // ─────────────────────────────────────────────────────────────────────────────
 export async function PUT(request: NextRequest) {
+  const limited = enforceIpRateLimit(request, 'admin-otp:verify', {
+    maxRequests: 15,
+    windowMs: WINDOW_15_MIN_MS,
+    message: 'Too many admin OTP verification attempts. Please wait before retrying.',
+  });
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const { idToken, otp } = body as { idToken: string; otp: string };
@@ -147,7 +169,7 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    if (session.otpHash !== otp.replace(/\s/g, '')) {
+    if (session.otpHash !== hashAdminOtp(decoded.uid, otp.replace(/\s/g, ''))) {
       await sessionRef.update({ attempts: (session.attempts || 0) + 1 });
       return NextResponse.json(
         { code: 'otp/invalid', message: `Incorrect OTP. ${4 - session.attempts} attempt(s) remaining.` },

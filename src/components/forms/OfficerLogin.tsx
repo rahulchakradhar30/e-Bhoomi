@@ -101,6 +101,17 @@ export const OfficerLogin: React.FC = () => {
     try {
       const input = loginId.trim();
 
+      // Server-side brute-force lockout & rate-limit check
+      const guardRes = await fetch('/api/auth/security-guard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'CHECK_LOGIN', loginId: input }),
+      });
+      if (!guardRes.ok) {
+        const guardData = await guardRes.json().catch(() => ({}));
+        throw new Error(guardData.error || 'Too many failed attempts. Please wait before retrying.');
+      }
+
       // Check if this is a Demo User account (never uses email or Firebase Auth)
       let isDemo = isDemoIdDetected;
       if (!isDemo && input && !input.includes('@')) {
@@ -211,12 +222,41 @@ export const OfficerLogin: React.FC = () => {
         return;
       }
 
+      await fetch('/api/auth/security-guard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'REPORT_SUCCESS', loginId: input }),
+      }).catch(() => {});
+
       router.push(resolveDashboardRoute(officer.roleId));
 
     } catch (err: any) {
       console.error('[OfficerLogin] Authentication error:', err);
       const msg = err instanceof Error ? err.message : String(err);
-      if (msg && (msg.includes('found') || msg.includes('inactive') || msg.includes('recognised') || msg.includes('profile') || msg.includes('administrator') || msg.includes('clearance'))) {
+
+      // Report failed attempt to server-side security guard (unless already a lockout error)
+      let lockoutMsg: string | null = null;
+      if (!msg.includes('temporarily locked') && !msg.includes('Too many failed')) {
+        try {
+          const failRes = await fetch('/api/auth/security-guard', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'REPORT_FAILURE', loginId: loginId.trim() }),
+          });
+          const failData = await failRes.json().catch(() => ({}));
+          if (failRes.status === 429 && failData.error) {
+            lockoutMsg = failData.error;
+          } else if (typeof failData.remainingAttempts === 'number' && failData.remainingAttempts <= 2) {
+            lockoutMsg = `Invalid ID or password. (${failData.remainingAttempts} attempt${failData.remainingAttempts === 1 ? '' : 's'} remaining before temporary lockout)`;
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
+
+      if (lockoutMsg) {
+        setError(lockoutMsg);
+      } else if (msg && (msg.includes('temporarily locked') || msg.includes('Too many failed') || msg.includes('found') || msg.includes('inactive') || msg.includes('recognised') || msg.includes('profile') || msg.includes('administrator') || msg.includes('clearance'))) {
         setError(msg);
       } else {
         setError('Invalid ID or password.');
@@ -321,6 +361,18 @@ export const OfficerLogin: React.FC = () => {
     setResetLoading(true);
 
     try {
+      const guardRes = await fetch('/api/auth/security-guard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'CHECK_FORGOT_PASSWORD', loginId: input }),
+      });
+      if (!guardRes.ok) {
+        const guardData = await guardRes.json().catch(() => ({}));
+        setError(guardData.error || 'Too many password recovery requests. Please wait.');
+        refreshCaptcha();
+        return;
+      }
+
       const res = await fetch('/api/auth/resolve-login-id', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

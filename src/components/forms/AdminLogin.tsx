@@ -65,6 +65,19 @@ export const AdminLogin: React.FC = () => {
     setLoading(true);
 
     try {
+      const guardRes = await fetch('/api/auth/security-guard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'CHECK_LOGIN', loginId: adminId.trim() }),
+      });
+      if (!guardRes.ok) {
+        const guardData = await guardRes.json().catch(() => ({}));
+        setError(guardData.error || 'Account temporarily locked due to repeated failed attempts.');
+        refreshCaptcha();
+        setLoading(false);
+        return;
+      }
+
       const email = adminId.includes('@') ? adminId : `${adminId.toLowerCase()}@e-bhoomi.gov.in`;
 
       // Authenticate with Firebase — gets ID token proving credentials are valid
@@ -86,13 +99,25 @@ export const AdminLogin: React.FC = () => {
       }
 
       // Store token and masked email for OTP verification step
+      await fetch('/api/auth/security-guard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'REPORT_SUCCESS', loginId: adminId.trim() }),
+      }).catch(() => {});
+
       setIdToken(token);
       setMaskedEmail(data.email || email.replace(/(.{2}).+(@.+)/, '$1****$2'));
       setStep('OTP_SENT');
       startResendCooldown();
 
     } catch (err) {
-      setError('Invalid ID or password.');
+      const failRes = await fetch('/api/auth/security-guard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'REPORT_FAILURE', loginId: adminId.trim() }),
+      }).catch(() => null);
+      const failData = failRes ? await failRes.json().catch(() => ({})) : {};
+      setError(failData.error || 'Invalid ID or password.');
       refreshCaptcha();
     } finally {
       setLoading(false);
@@ -112,6 +137,18 @@ export const AdminLogin: React.FC = () => {
       const input = adminId.trim();
       if (!input) {
         setError('Please enter your System Admin ID.');
+        setLoading(false);
+        return;
+      }
+
+      const guardRes = await fetch('/api/auth/security-guard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'CHECK_FORGOT_PASSWORD', loginId: input }),
+      });
+      if (!guardRes.ok) {
+        const guardData = await guardRes.json().catch(() => ({}));
+        setError(guardData.error || 'Too many password recovery requests. Please wait.');
         setLoading(false);
         return;
       }

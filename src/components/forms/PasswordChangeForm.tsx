@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { KeyRound, ShieldCheck, CheckCircle2, AlertCircle, Lock, Eye, EyeOff } from 'lucide-react';
 import { DEFAULT_PASSWORD_POLICY } from '@/services/authService';
+import { validateEnterprisePassword } from '@/lib/security/authSecurity';
 import { auth } from '@/lib/firebase/auth';
 import { updatePassword as firebaseUpdatePassword } from 'firebase/auth';
 import { updateOfficerProfile } from '@/lib/services/officerService';
@@ -59,8 +60,9 @@ export const PasswordChangeForm: React.FC = () => {
       return;
     }
 
-    if (newPassword.length < DEFAULT_PASSWORD_POLICY.minPasswordLength) {
-      setError(`Password must be at least ${DEFAULT_PASSWORD_POLICY.minPasswordLength} characters long.`);
+    const policyCheck = validateEnterprisePassword(newPassword);
+    if (!policyCheck.valid) {
+      setError(`Password policy not met: ${policyCheck.errors.join(', ')}.`);
       return;
     }
 
@@ -208,7 +210,8 @@ export const PasswordChangeForm: React.FC = () => {
               <input
                 type={showPassword ? 'text' : 'password'}
                 className="form-input password-input"
-                placeholder="Enter new password"
+                placeholder="Min 10 chars with uppercase, lowercase, digit & symbol"
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 disabled={loading}
@@ -218,6 +221,29 @@ export const PasswordChangeForm: React.FC = () => {
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+            {(() => {
+              const policy = validateEnterprisePassword(newPassword);
+              const barColors = ['#e2e8f0', '#ef4444', '#f97316', '#eab308', '#3b82f6', '#16a34a'];
+              const labels = ['Enter password', 'Very Weak', 'Weak', 'Fair', 'Strong', 'Enterprise Strong'];
+              return (
+                <div style={{ marginTop: '8px', padding: '10px 12px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', fontSize: '0.72rem', fontWeight: 700, color: '#334155' }}>
+                    <span>Password Strength</span>
+                    <span style={{ color: barColors[policy.score] }}>{labels[policy.score]}</span>
+                  </div>
+                  <div style={{ height: '5px', width: '100%', backgroundColor: '#e2e8f0', borderRadius: '999px', overflow: 'hidden', marginBottom: '8px' }}>
+                    <div style={{ height: '100%', width: `${(policy.score / 5) * 100}%`, backgroundColor: barColors[policy.score], transition: 'width 0.2s ease' }} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 10px', fontSize: '0.7rem' }}>
+                    <span style={{ color: policy.checks.minLength ? '#15803d' : '#64748b' }}>{policy.checks.minLength ? '✓' : '○'} 10+ characters</span>
+                    <span style={{ color: policy.checks.uppercase ? '#15803d' : '#64748b' }}>{policy.checks.uppercase ? '✓' : '○'} Uppercase (A-Z)</span>
+                    <span style={{ color: policy.checks.lowercase ? '#15803d' : '#64748b' }}>{policy.checks.lowercase ? '✓' : '○'} Lowercase (a-z)</span>
+                    <span style={{ color: policy.checks.digit ? '#15803d' : '#64748b' }}>{policy.checks.digit ? '✓' : '○'} Number (0-9)</span>
+                    <span style={{ color: policy.checks.special ? '#15803d' : '#64748b' }}>{policy.checks.special ? '✓' : '○'} Special symbol (!@#$)</span>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="form-field-group">
