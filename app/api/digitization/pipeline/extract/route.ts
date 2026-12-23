@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GroqAIProvider } from '@/lib/digitization/ai/groqAiProvider';
 import { checkDemoFeatureAccess } from '@/lib/demo/demoPipelineHelper';
+import { enforceIpRateLimit } from '@/lib/security/rateLimiter';
 
 export async function POST(req: NextRequest) {
+  const limited = enforceIpRateLimit(req, 'digitization:extract', {
+    maxRequests: 30,
+    windowMs: 5 * 60_000,
+  });
+  if (limited) return limited;
+
   try {
     const { blockedResponse } = await checkDemoFeatureAccess(req, 'aiProcessing');
     if (blockedResponse) return blockedResponse;

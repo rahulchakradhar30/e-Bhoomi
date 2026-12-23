@@ -44,7 +44,18 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [activeTextTab, setActiveTextTab] = useState<'extracted' | 'structured' | 'checklist'>('extracted');
+  const [queueInfo, setQueueInfo] = useState<{
+    ticketId: string;
+    status: 'QUEUED' | 'ACTIVE' | 'COMPLETED' | 'EXPIRED';
+    position: number;
+    totalQueued: number;
+    activeCount: number;
+    maxConcurrent: number;
+    estimatedWaitSeconds: number;
+  } | null>(null);
   const notifiedRef = useRef(false);
+  const activeTicketRef = useRef<string | null>(null);
+  const cancelledRef = useRef(false);
 
   const stages = [
     'Document Upload & Storage Reference Verified (Original Scan Preserved)',
@@ -57,12 +68,69 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
     'Ready for Officer Review & Human Verification',
   ];
 
+  const releaseQueueSlot = async (ticketId: string | null) => {
+    if (!ticketId) return;
+    activeTicketRef.current = null;
+    try {
+      await fetch(`/api/digitization/queue?ticketId=${encodeURIComponent(ticketId)}`, {
+        method: 'DELETE',
+        keepalive: true,
+      });
+    } catch {
+      // Best-effort release
+    }
+  };
+
+  const acquireQueueSlot = async (): Promise<string> => {
+    const enqueueRes = await fetch('/api/digitization/queue', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ caseId: uploadRecord.storageReference || 'DRAFT' }),
+    });
+    const enqueueData = await enqueueRes.json();
+    if (!enqueueRes.ok || !enqueueData.success) {
+      throw new Error(enqueueData.error || 'Server digitization queue is currently busy. Please retry shortly.');
+    }
+
+    let current = enqueueData;
+    activeTicketRef.current = current.ticketId;
+    setQueueInfo(current);
+
+    while (current.status === 'QUEUED' && !cancelledRef.current) {
+      await new Promise((r) => setTimeout(r, 2500));
+      if (cancelledRef.current) break;
+
+      const pollRes = await fetch(`/api/digitization/queue?ticketId=${encodeURIComponent(current.ticketId)}`, {
+        cache: 'no-store',
+      });
+      if (pollRes.status === 404) {
+        // Ticket expired — re-enqueue seamlessly
+        return acquireQueueSlot();
+      }
+      const pollData = await pollRes.json();
+      if (!pollRes.ok || !pollData.success) {
+        throw new Error(pollData.error || 'Lost connection to digitization queue.');
+      }
+      current = pollData;
+      setQueueInfo(current);
+    }
+
+    return current.ticketId;
+  };
+
   const executePipeline = async () => {
     notifiedRef.current = false;
+    cancelledRef.current = false;
     setErrorMsg(null);
     setCurrentStageIndex(0);
 
+    let acquiredTicketId: string | null = null;
+
     try {
+      // 0. Acquire Virtual Queue Slot (protects server under 1000+ concurrent VROs)
+      acquiredTicketId = await acquireQueueSlot();
+      if (cancelledRef.current) return;
+
       // 1. Create Job & Verify Upload Reference
       const createRes = await fetch('/api/digitization/pipeline/create', {
         method: 'POST',
@@ -259,11 +327,19 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
     } catch (err: any) {
       console.error('Pipeline execution error:', err);
       setErrorMsg(err.message || 'Pipeline processing failed');
+    } finally {
+      await releaseQueueSlot(acquiredTicketId || activeTicketRef.current);
+      setQueueInfo(null);
     }
   };
 
   useEffect(() => {
+    cancelledRef.current = false;
     executePipeline();
+    return () => {
+      cancelledRef.current = true;
+      releaseQueueSlot(activeTicketRef.current);
+    };
   }, []);
 
   const norm = job?.normalizedRepresentation;
@@ -290,7 +366,36 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
           guidance="Scanning the uploaded land record and preparing fields for officer verification."
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '16px 8px' }}>
-            {!isCompleted && !errorMsg && (
+            {queueInfo?.status === 'QUEUED' && !errorMsg && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  textAlign: 'center',
+                  padding: '28px 16px',
+                  backgroundColor: '#eff6ff',
+                  border: '1px solid #93c5fd',
+                  borderRadius: '12px',
+                  gap: '12px',
+                }}
+              >
+                <Loader2 className="w-8 h-8 text-blue-700 animate-spin" />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: '#1e3a8a' }}>
+                    Virtual Queue Waiting Room — Position #{queueInfo.position} of {queueInfo.totalQueued}
+                  </h3>
+                  <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: '#1e40af' }}>
+                    High VRO traffic detected ({queueInfo.activeCount}/{queueInfo.maxConcurrent} active server slots). Your document will start automatically in ~{queueInfo.estimatedWaitSeconds}s.
+                  </p>
+                </div>
+                <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', background: '#ffffff', padding: '4px 10px', borderRadius: '6px', border: '1px solid #bfdbfe', color: '#1d4ed8' }}>
+                  Ticket: {queueInfo.ticketId}
+                </span>
+              </div>
+            )}
+
+            {!isCompleted && !errorMsg && queueInfo?.status !== 'QUEUED' && (
               <div
                 style={{
                   display: 'flex',
@@ -393,6 +498,48 @@ export const ProcessingPipelineWorkspace: React.FC<ProcessingPipelineWorkspacePr
         guidance="OpenCV Preprocessing → Llama API Text Extraction → Groq Structured Extraction → Validation → Checklist."
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {queueInfo?.status === 'QUEUED' && !errorMsg && (
+            <div
+              style={{
+                padding: '14px 18px',
+                borderRadius: '8px',
+                backgroundColor: '#eff6ff',
+                border: '1px solid #93c5fd',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <Loader2 className="w-5 h-5 animate-spin" style={{ color: '#1d4ed8', flexShrink: 0 }} />
+                <div>
+                  <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: 800, color: '#1e3a8a', textTransform: 'uppercase' }}>
+                    Virtual Queue Active — Position #{queueInfo.position} of {queueInfo.totalQueued}
+                  </p>
+                  <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: '#1e40af' }}>
+                    Active slots: {queueInfo.activeCount}/{queueInfo.maxConcurrent} · Estimated wait: ~{queueInfo.estimatedWaitSeconds}s
+                  </p>
+                </div>
+              </div>
+              <span
+                style={{
+                  fontSize: '0.75rem',
+                  fontFamily: 'monospace',
+                  fontWeight: 700,
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #bfdbfe',
+                  color: '#1d4ed8',
+                }}
+              >
+                {queueInfo.ticketId}
+              </span>
+            </div>
+          )}
+
           {/* Header Progress & Controls */}
           <div className="digi-proc-header digi-proc-header-enhanced">
             <div className="digi-proc-header-left">

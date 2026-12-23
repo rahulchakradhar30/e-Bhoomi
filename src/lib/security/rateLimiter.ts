@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -82,4 +82,33 @@ export function checkRateLimit(
     retryAfterSeconds: 0,
     remaining: Math.max(0, options.maxRequests - existing.count),
   };
+}
+
+/**
+ * Convenience helper for API routes: enforces per-IP rate limiting and returns
+ * a ready-to-return 429 NextResponse if exceeded, or null if allowed.
+ */
+export function enforceIpRateLimit(
+  req: NextRequest,
+  bucketPrefix: string,
+  options: { maxRequests: number; windowMs: number; cooldownMs?: number; message?: string }
+): NextResponse | null {
+  const ip = getRateLimitIp(req);
+  const res = checkRateLimit(`${bucketPrefix}:ip:${ip}`, options);
+  if (!res.allowed) {
+    return NextResponse.json(
+      {
+        error:
+          options.message ||
+          `Server rate limit reached for this action. Please wait ${res.retryAfterSeconds}s and retry.`,
+        code: 'RATE_LIMIT_EXCEEDED',
+        retryAfterSeconds: res.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(res.retryAfterSeconds) },
+      }
+    );
+  }
+  return null;
 }

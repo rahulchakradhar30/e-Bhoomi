@@ -4,8 +4,16 @@ import { getDemoSessionFromRequest } from '@/lib/demo/demoAuth';
 import { getClientIp } from '@/lib/demo/demoCrypto';
 import { logDemoAuditEvent } from '@/lib/demo/demoAudit';
 import { createDemoStorageReference, storeDemoTempFile } from '@/lib/demo/tempStorage';
+import { enforceIpRateLimit } from '@/lib/security/rateLimiter';
 
 export async function POST(req: NextRequest) {
+  const limited = enforceIpRateLimit(req, 'digitization:upload', {
+    maxRequests: 20,
+    windowMs: 5 * 60_000,
+    message: 'Upload rate limit exceeded. Please wait before uploading more documents.',
+  });
+  if (limited) return limited;
+
   const demoCtx = await getDemoSessionFromRequest(req);
   const ipAddress = getClientIp(req);
 

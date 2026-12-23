@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DefaultPreprocessingPipeline } from '@/lib/digitization/preprocessingPipeline';
 import { checkDemoFeatureAccess, retrieveDocumentForRequest } from '@/lib/demo/demoPipelineHelper';
+import { enforceIpRateLimit } from '@/lib/security/rateLimiter';
 
 export async function POST(req: NextRequest) {
+  const limited = enforceIpRateLimit(req, 'digitization:preprocess', {
+    maxRequests: 30,
+    windowMs: 5 * 60_000,
+  });
+  if (limited) return limited;
+
   try {
     const { blockedResponse } = await checkDemoFeatureAccess(req, 'aiProcessing');
     if (blockedResponse) return blockedResponse;

@@ -71,12 +71,10 @@ export const KYCStep: React.FC<KYCStepProps> = ({
     }
   );
 
-  // Stage: 'INPUT' | 'OTP' | 'VERIFIED'
   const [stage, setStage] = useState<'INPUT' | 'OTP' | 'VERIFIED'>(
     initialStatus?.status === 'VERIFIED' ? 'VERIFIED' : 'INPUT'
   );
 
-  // Form state
   const [aadhaarDigits, setAadhaarDigits] = useState('');
   const [showAadhaar, setShowAadhaar] = useState(false);
   const [citizenName, setCitizenName] = useState(
@@ -85,14 +83,12 @@ export const KYCStep: React.FC<KYCStepProps> = ({
   const [email, setEmail] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
 
-  // OTP state
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [maskedAadhaar, setMaskedAadhaar] = useState(initialStatus?.maskedAadhaar || '');
   const [maskedEmail, setMaskedEmail] = useState(initialStatus?.verifiedEmail || '');
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [deliveryInfo, setDeliveryInfo] = useState<string | null>(null);
 
-  // Timers & loading
   const [expirySeconds, setExpirySeconds] = useState(0);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isSending, setIsSending] = useState(false);
@@ -110,12 +106,10 @@ export const KYCStep: React.FC<KYCStepProps> = ({
     [email]
   );
 
-  // Sync validity with parent DocumentDigitization workspace
   useEffect(() => {
     onValidityChange?.(kycRecord.status === 'VERIFIED');
   }, [kycRecord.status, onValidityChange]);
 
-  // Countdown timers
   useEffect(() => {
     if (stage !== 'OTP') return;
     const interval = setInterval(() => {
@@ -197,7 +191,6 @@ export const KYCStep: React.FC<KYCStepProps> = ({
       return;
     }
 
-    // Handle pasting full 6-digit OTP
     if (clean.length > 1) {
       const chars = clean.slice(0, 6).split('');
       const next = ['', '', '', '', '', ''];
@@ -288,47 +281,96 @@ export const KYCStep: React.FC<KYCStepProps> = ({
     ? formatAadhaarDisplay(aadhaarDigits)
     : aadhaarDigits.length <= 8
       ? aadhaarDigits.replace(/\d/g, '•').replace(/(.{4})(?=.)/g, '$1 ')
-      : `${'•••• •••• '}${aadhaarDigits.slice(8)}`;
+      : `•••• •••• ${aadhaarDigits.slice(8)}`;
+
+  const badgeStyle: React.CSSProperties =
+    kycRecord.status === 'VERIFIED'
+      ? { backgroundColor: 'rgba(16, 185, 129, 0.22)', color: '#d1fae5', border: '1px solid rgba(110, 231, 183, 0.5)' }
+      : stage === 'OTP'
+        ? { backgroundColor: 'rgba(59, 130, 246, 0.25)', color: '#dbeafe', border: '1px solid rgba(147, 197, 253, 0.5)' }
+        : { backgroundColor: 'rgba(245, 158, 11, 0.25)', color: '#fef3c7', border: '1px solid rgba(252, 211, 77, 0.5)' };
 
   return (
-    <div className="space-y-6">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <WorkspacePanel
         title="PHASE 10: AADHAAR e-KYC IDENTITY AUTHORIZATION (EMAIL OTP)"
         guidance="VRO-assisted citizen Aadhaar verification. Enter the landowner's 12-digit Aadhaar number and email ID to dispatch an authorization OTP."
       >
-        <div className="space-y-6 py-2">
-          {/* Official UIDAI / e-Bhoomi Aadhaar e-KYC Banner */}
-          <div className="rounded-lg border border-slate-200 overflow-hidden shadow-sm bg-white">
-            <div className="bg-gradient-to-r from-[#0b2545] via-[#133b6e] to-[#0f6b3d] px-5 py-4 text-white flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-white/10 border border-white/20 rounded-lg">
-                  <Fingerprint className="w-6 h-6 text-amber-300" />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', paddingTop: '6px' }}>
+          {/* Main Aadhaar e-KYC Card */}
+          <div
+            style={{
+              borderRadius: '10px',
+              border: '1px solid #cbd5e1',
+              overflow: 'hidden',
+              backgroundColor: '#ffffff',
+              boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)',
+            }}
+          >
+            {/* Header Banner */}
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #0b2545 0%, #133b6e 55%, #0f6b3d 100%)',
+                padding: '18px 22px',
+                color: '#ffffff',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div
+                  style={{
+                    padding: '10px',
+                    backgroundColor: 'rgba(255,255,255,0.12)',
+                    border: '1px solid rgba(255,255,255,0.22)',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Fingerprint className="w-6 h-6" style={{ color: '#fcd34d' }} />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-bold text-sm tracking-wide uppercase">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <h4 style={{ margin: 0, fontWeight: 800, fontSize: '0.92rem', letterSpacing: '0.03em', textTransform: 'uppercase', color: '#ffffff' }}>
                       Aadhaar e-KYC Citizen Authorization Portal
                     </h4>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400/20 text-amber-200 border border-amber-300/30 uppercase">
+                    <span
+                      style={{
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        backgroundColor: 'rgba(251, 191, 36, 0.2)',
+                        color: '#fde68a',
+                        border: '1px solid rgba(252, 211, 77, 0.35)',
+                        textTransform: 'uppercase',
+                      }}
+                    >
                       Email OTP Mode
                     </span>
                   </div>
-                  <p className="text-xs text-slate-200 mt-0.5">
+                  <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: '#e2e8f0' }}>
                     ఆధార్ ఇ-కెవైసి · Landowner Identity Verification for Case{' '}
-                    <span className="font-mono font-semibold text-white">{caseId}</span>
+                    <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#ffffff' }}>{caseId}</span>
                     {surveyNumber ? ` · Survey No: ${surveyNumber}` : ''}
                   </p>
                 </div>
               </div>
 
               <span
-                className={`px-3 py-1 rounded-full text-xs font-bold font-mono border ${
-                  kycRecord.status === 'VERIFIED'
-                    ? 'bg-emerald-500/20 text-emerald-100 border-emerald-300/50'
-                    : stage === 'OTP'
-                      ? 'bg-blue-500/20 text-blue-100 border-blue-300/50'
-                      : 'bg-amber-500/20 text-amber-100 border-amber-300/50'
-                }`}
+                style={{
+                  ...badgeStyle,
+                  padding: '5px 12px',
+                  borderRadius: '9999px',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  fontFamily: 'monospace',
+                }}
               >
                 {kycRecord.status === 'VERIFIED'
                   ? 'AADHAAR VERIFIED'
@@ -338,24 +380,54 @@ export const KYCStep: React.FC<KYCStepProps> = ({
               </span>
             </div>
 
-            <div className="p-6">
+            {/* Card Body */}
+            <div style={{ padding: '24px' }}>
               {errorMsg && (
-                <div className="mb-5 p-3.5 rounded-md bg-red-50 border border-red-200 border-l-4 border-l-red-600 flex items-start gap-2.5 text-xs text-red-800">
-                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <div
+                  style={{
+                    marginBottom: '18px',
+                    padding: '12px 14px',
+                    borderRadius: '6px',
+                    backgroundColor: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    borderLeft: '4px solid #dc2626',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '10px',
+                    fontSize: '0.8rem',
+                    color: '#991b1b',
+                  }}
+                >
+                  <AlertCircle className="w-4 h-4" style={{ color: '#dc2626', flexShrink: 0, marginTop: '2px' }} />
                   <span>{errorMsg}</span>
                 </div>
               )}
 
               {/* STAGE 1: Aadhaar + Email Input */}
               {stage === 'INPUT' && (
-                <form onSubmit={handleSendOtp} className="space-y-5">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                      gap: '20px',
+                    }}
+                  >
                     {/* 12-Digit Aadhaar Input */}
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide">
-                        Citizen 12-Digit Aadhaar Number <span className="text-red-600">*</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '0.74rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                        Citizen 12-Digit Aadhaar Number <span style={{ color: '#dc2626' }}>*</span>
                       </label>
-                      <div className="relative">
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '6px',
+                          backgroundColor: '#f8fafc',
+                          paddingRight: '8px',
+                        }}
+                      >
                         <input
                           type="text"
                           inputMode="numeric"
@@ -363,22 +435,16 @@ export const KYCStep: React.FC<KYCStepProps> = ({
                           placeholder="XXXX XXXX XXXX"
                           value={displayAadhaarValue}
                           onChange={(e) => {
-                            // If masked bullets were edited, map back from raw input when showing or allow typing digits
                             if (showAadhaar) {
                               handleAadhaarChange(e.target.value);
                             } else {
-                              // Extract newly typed digits or handle backspace
                               const raw = e.target.value;
                               if (raw.length < displayAadhaarValue.length) {
                                 setAadhaarDigits((prev) => prev.slice(0, -1));
                               } else {
-                                const addedDigits = raw.replace(/[^0-9]/g, '');
-                                if (addedDigits) {
-                                  // When masked, last 4 digits might already be visible in raw
-                                  const newChar = raw.slice(-1).replace(/\D/g, '');
-                                  if (newChar && aadhaarDigits.length < 12) {
-                                    setAadhaarDigits((prev) => (prev + newChar).slice(0, 12));
-                                  }
+                                const newChar = raw.slice(-1).replace(/\D/g, '');
+                                if (newChar && aadhaarDigits.length < 12) {
+                                  setAadhaarDigits((prev) => (prev + newChar).slice(0, 12));
                                 }
                               }
                             }
@@ -390,34 +456,59 @@ export const KYCStep: React.FC<KYCStepProps> = ({
                             setAadhaarDigits(pasted);
                             setErrorMsg(null);
                           }}
-                          className="w-full pl-3.5 pr-20 py-2.5 text-sm font-mono tracking-widest border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0b2545] focus:border-[#0b2545] bg-slate-50"
+                          style={{
+                            flex: 1,
+                            border: 'none',
+                            outline: 'none',
+                            background: 'transparent',
+                            padding: '10px 12px',
+                            fontSize: '0.92rem',
+                            fontFamily: 'monospace',
+                            letterSpacing: '0.12em',
+                            color: '#0f172a',
+                          }}
                         />
                         <button
                           type="button"
                           onClick={() => setShowAadhaar((prev) => !prev)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 px-1.5 py-1 rounded"
                           title={showAadhaar ? 'Mask Aadhaar' : 'Show Aadhaar'}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: '#64748b',
+                            padding: '4px 6px',
+                            display: 'flex',
+                            alignItems: 'center',
+                          }}
                         >
                           {showAadhaar ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className={isAadhaarValid ? 'text-emerald-700 font-semibold' : 'text-slate-500'}>
-                          {isAadhaarValid
-                            ? '✓ Valid 12-digit Aadhaar format'
-                            : `${aadhaarDigits.length}/12 digits entered`}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.72rem' }}>
+                        <span style={{ color: isAadhaarValid ? '#15803d' : '#64748b', fontWeight: isAadhaarValid ? 700 : 400 }}>
+                          {isAadhaarValid ? '✓ Valid 12-digit Aadhaar format' : `${aadhaarDigits.length}/12 digits entered`}
                         </span>
-                        <span className="text-slate-400">Stored masked (last 4 digits only)</span>
+                        <span style={{ color: '#94a3b8' }}>Stored masked (last 4 digits only)</span>
                       </div>
                     </div>
 
                     {/* Citizen Email ID Input */}
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide">
-                        Citizen Email ID (for OTP Authorization) <span className="text-red-600">*</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label style={{ fontSize: '0.74rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                        Citizen Email ID (for OTP Authorization) <span style={{ color: '#dc2626' }}>*</span>
                       </label>
-                      <div className="relative">
-                        <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '6px',
+                          backgroundColor: '#f8fafc',
+                          paddingLeft: '10px',
+                        }}
+                      >
+                        <Mail className="w-4 h-4" style={{ color: '#64748b', flexShrink: 0 }} />
                         <input
                           type="email"
                           placeholder="citizen.name@example.com"
@@ -426,18 +517,26 @@ export const KYCStep: React.FC<KYCStepProps> = ({
                             setEmail(e.target.value);
                             setErrorMsg(null);
                           }}
-                          className="w-full pl-9 pr-3.5 py-2.5 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0b2545] focus:border-[#0b2545] bg-slate-50"
+                          style={{
+                            flex: 1,
+                            border: 'none',
+                            outline: 'none',
+                            background: 'transparent',
+                            padding: '10px 12px',
+                            fontSize: '0.88rem',
+                            color: '#0f172a',
+                          }}
                         />
                       </div>
-                      <p className="text-[11px] text-slate-500">
+                      <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
                         A 6-digit UIDAI-style authorization OTP will be sent to this email address.
-                      </p>
+                      </span>
                     </div>
                   </div>
 
                   {/* Citizen / Pattadar Name */}
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <label style={{ fontSize: '0.74rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
                       Landowner / Pattadar Name (as per Record)
                     </label>
                     <input
@@ -445,12 +544,31 @@ export const KYCStep: React.FC<KYCStepProps> = ({
                       placeholder="Enter landowner full name"
                       value={citizenName}
                       onChange={(e) => setCitizenName(e.target.value)}
-                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0b2545] focus:border-[#0b2545] bg-white"
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        fontSize: '0.88rem',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '6px',
+                        backgroundColor: '#ffffff',
+                        color: '#0f172a',
+                      }}
                     />
                   </div>
 
                   {/* UIDAI Consent Declaration */}
-                  <label className="flex items-start gap-3 p-4 rounded-md bg-blue-50/70 border border-blue-200 cursor-pointer hover:bg-blue-50 transition-colors">
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '12px',
+                      padding: '14px 16px',
+                      borderRadius: '8px',
+                      backgroundColor: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      cursor: 'pointer',
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={consentAccepted}
@@ -458,23 +576,27 @@ export const KYCStep: React.FC<KYCStepProps> = ({
                         setConsentAccepted(e.target.checked);
                         setErrorMsg(null);
                       }}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0b2545] focus:ring-[#0b2545]"
+                      style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#0b2545', flexShrink: 0 }}
                     />
-                    <div className="text-xs text-slate-700 leading-relaxed space-y-1">
-                      <p className="font-bold text-slate-900">
+                    <div style={{ fontSize: '0.78rem', color: '#334155', lineHeight: 1.55 }}>
+                      <p style={{ margin: '0 0 4px', fontWeight: 800, color: '#0f172a' }}>
                         Aadhaar Authentication &amp; Citizen Consent Declaration (ఆధార్ సమ్మతి ప్రకటన)
                       </p>
-                      <p>
+                      <p style={{ margin: 0 }}>
                         I confirm that the landowner/citizen has consented to authenticating their Aadhaar identity via Email OTP for e-Bhoomi land record digitization, and understands that the Aadhaar number will be masked and never stored in plain text.
                       </p>
                     </div>
                   </label>
 
-                  <div className="flex items-center justify-end pt-2">
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '4px' }}>
                     <button
                       type="submit"
                       disabled={isSending || !isAadhaarValid || !isEmailValid || !consentAccepted}
-                      className="gov-btn-navy-gold disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="gov-btn-navy-gold"
+                      style={{
+                        opacity: isSending || !isAadhaarValid || !isEmailValid || !consentAccepted ? 0.5 : 1,
+                        cursor: isSending || !isAadhaarValid || !isEmailValid || !consentAccepted ? 'not-allowed' : 'pointer',
+                      }}
                     >
                       {isSending ? (
                         <>
@@ -494,30 +616,56 @@ export const KYCStep: React.FC<KYCStepProps> = ({
 
               {/* STAGE 2: OTP Verification */}
               {stage === 'OTP' && (
-                <form onSubmit={handleVerifyOtp} className="space-y-6">
-                  <div className="p-4 rounded-md bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
-                    <div className="space-y-1 text-xs">
-                      <p className="font-bold text-emerald-900 flex items-center gap-1.5">
-                        <Mail className="w-4 h-4 text-emerald-700" />
+                <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+                  <div
+                    style={{
+                      padding: '14px 18px',
+                      borderRadius: '8px',
+                      backgroundColor: '#f0fdf4',
+                      border: '1px solid #bbf7d0',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <p style={{ margin: 0, fontWeight: 800, color: '#14532d', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Mail className="w-4 h-4" style={{ color: '#15803d' }} />
                         <span>OTP Sent to Citizen Email: {maskedEmail}</span>
                       </p>
-                      <p className="text-emerald-800">
-                        Aadhaar: <span className="font-mono font-bold">{maskedAadhaar}</span>
+                      <p style={{ margin: 0, color: '#166534' }}>
+                        Aadhaar: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{maskedAadhaar}</span>
                         {deliveryInfo ? ` · ${deliveryInfo}` : ''}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-white border border-emerald-300 text-xs font-mono font-bold text-slate-800">
-                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '6px 12px',
+                        borderRadius: '6px',
+                        backgroundColor: '#ffffff',
+                        border: '1px solid #86efac',
+                        fontSize: '0.78rem',
+                        fontFamily: 'monospace',
+                        fontWeight: 800,
+                        color: '#0f172a',
+                      }}
+                    >
+                      <Clock className="w-3.5 h-3.5" style={{ color: '#d97706' }} />
                       <span>{expirySeconds > 0 ? formatTimer(expirySeconds) : 'EXPIRED'}</span>
                     </div>
                   </div>
 
-                  <div className="space-y-3">
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide text-center">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+                    <label style={{ fontSize: '0.76rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'center' }}>
                       Enter 6-Digit Authorization OTP from Citizen Email
                     </label>
-                    <div className="flex items-center justify-center gap-2.5 sm:gap-3">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
                       {otpDigits.map((digit, idx) => (
                         <input
                           key={idx}
@@ -530,18 +678,48 @@ export const KYCStep: React.FC<KYCStepProps> = ({
                           value={digit}
                           onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
                           onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                          className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-mono font-extrabold text-[#0b2545] border-2 border-slate-300 rounded-lg focus:outline-none focus:border-[#0f6b3d] focus:ring-2 focus:ring-emerald-200 bg-slate-50"
+                          style={{
+                            width: '48px',
+                            height: '54px',
+                            textAlign: 'center',
+                            fontSize: '1.35rem',
+                            fontFamily: 'monospace',
+                            fontWeight: 800,
+                            color: '#0b2545',
+                            border: '2px solid #cbd5e1',
+                            borderRadius: '8px',
+                            backgroundColor: '#f8fafc',
+                            outline: 'none',
+                          }}
                         />
                       ))}
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                    <div className="flex items-center gap-3">
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      paddingTop: '14px',
+                      borderTop: '1px solid #e2e8f0',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                       <button
                         type="button"
                         onClick={handleResetKyc}
-                        className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline"
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          color: '#475569',
+                          textDecoration: 'underline',
+                        }}
                       >
                         Change Aadhaar / Email
                       </button>
@@ -550,19 +728,31 @@ export const KYCStep: React.FC<KYCStepProps> = ({
                         type="button"
                         disabled={resendCooldown > 0 || isSending}
                         onClick={() => handleSendOtp()}
-                        className="text-xs font-bold text-[#0b2545] hover:underline disabled:text-slate-400 disabled:no-underline flex items-center gap-1"
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: resendCooldown > 0 || isSending ? 'not-allowed' : 'pointer',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          color: resendCooldown > 0 || isSending ? '#94a3b8' : '#0b2545',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isSending ? 'animate-spin' : ''}`} />
-                        <span>
-                          {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : 'Resend OTP'}
-                        </span>
+                        <span>{resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : 'Resend OTP'}</span>
                       </button>
                     </div>
 
                     <button
                       type="submit"
                       disabled={isVerifying || otpDigits.join('').length !== 6 || expirySeconds === 0}
-                      className="gov-btn-navy-gold disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="gov-btn-navy-gold"
+                      style={{
+                        opacity: isVerifying || otpDigits.join('').length !== 6 || expirySeconds === 0 ? 0.5 : 1,
+                        cursor: isVerifying || otpDigits.join('').length !== 6 || expirySeconds === 0 ? 'not-allowed' : 'pointer',
+                      }}
                     >
                       {isVerifying ? (
                         <>
@@ -582,81 +772,132 @@ export const KYCStep: React.FC<KYCStepProps> = ({
 
               {/* STAGE 3: Verified Aadhaar e-KYC Card */}
               {stage === 'VERIFIED' && (
-                <div className="space-y-4">
-                  <div className="rounded-lg border-2 border-emerald-500 bg-emerald-50/50 p-5 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200 pb-3">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2.5 bg-emerald-600 text-white rounded-full">
-                          <CheckCircle2 className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <h5 className="text-sm font-extrabold text-emerald-950 uppercase">
-                            Aadhaar e-KYC Successfully Authorized
-                          </h5>
-                          <p className="text-xs text-emerald-800">
-                            Citizen identity verified via Email OTP consent
-                          </p>
-                        </div>
-                      </div>
-                      <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold font-mono">
-                        VERIFIED
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-                      <div className="bg-white p-3 rounded border border-emerald-200">
-                        <span className="text-slate-500 block">Masked Aadhaar</span>
-                        <span className="font-mono font-bold text-slate-900 text-sm">
-                          {kycRecord.maskedAadhaar || maskedAadhaar || 'XXXX XXXX XXXX'}
-                        </span>
-                      </div>
-                      <div className="bg-white p-3 rounded border border-emerald-200">
-                        <span className="text-slate-500 block">Authorized Citizen Email</span>
-                        <span className="font-semibold text-slate-900">
-                          {kycRecord.verifiedEmail || maskedEmail}
-                        </span>
-                      </div>
-                      <div className="bg-white p-3 rounded border border-emerald-200">
-                        <span className="text-slate-500 block">Landowner / Citizen</span>
-                        <span className="font-semibold text-slate-900">
-                          {kycRecord.citizenName || citizenName || 'Verified Citizen'}
-                        </span>
-                      </div>
-                      <div className="bg-white p-3 rounded border border-emerald-200">
-                        <span className="text-slate-500 block">e-KYC Reference ID</span>
-                        <span className="font-mono font-bold text-[#0b2545]">
-                          {kycRecord.referenceId || 'N/A'}
-                        </span>
-                      </div>
-                      <div className="bg-white p-3 rounded border border-emerald-200">
-                        <span className="text-slate-500 block">Transaction ID</span>
-                        <span className="font-mono font-semibold text-slate-800">
-                          {kycRecord.transactionId || 'N/A'}
-                        </span>
-                      </div>
-                      <div className="bg-white p-3 rounded border border-emerald-200">
-                        <span className="text-slate-500 block">Verified Timestamp</span>
-                        <span className="font-mono text-slate-800">
-                          {kycRecord.verifiedAt
-                            ? new Date(kycRecord.verifiedAt).toLocaleString()
-                            : new Date().toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 text-xs text-emerald-900">
-                      <span className="flex items-center gap-1.5 font-medium">
-                        <UserCheck className="w-4 h-4 text-emerald-700" />
-                        Ready to lock with Final VRO Consent in Step 8.
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleResetKyc}
-                        className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline"
+                <div
+                  style={{
+                    borderRadius: '10px',
+                    border: '2px solid #16a34a',
+                    backgroundColor: '#f0fdf4',
+                    padding: '20px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '16px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      borderBottom: '1px solid #bbf7d0',
+                      paddingBottom: '14px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div
+                        style={{
+                          padding: '10px',
+                          backgroundColor: '#16a34a',
+                          color: '#ffffff',
+                          borderRadius: '9999px',
+                          display: 'flex',
+                        }}
                       >
-                        Re-verify / Change Citizen
-                      </button>
+                        <CheckCircle2 className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <h5 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 800, color: '#052e16', textTransform: 'uppercase' }}>
+                          Aadhaar e-KYC Successfully Authorized
+                        </h5>
+                        <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: '#166534' }}>
+                          Citizen identity verified via Email OTP consent
+                        </p>
+                      </div>
                     </div>
+                    <span
+                      style={{
+                        padding: '4px 12px',
+                        borderRadius: '9999px',
+                        backgroundColor: '#16a34a',
+                        color: '#ffffff',
+                        fontSize: '0.74rem',
+                        fontWeight: 800,
+                        fontFamily: 'monospace',
+                      }}
+                    >
+                      VERIFIED
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                      gap: '12px',
+                      fontSize: '0.78rem',
+                    }}
+                  >
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
+                      <span style={{ color: '#64748b', display: 'block', marginBottom: '2px' }}>Masked Aadhaar</span>
+                      <span style={{ fontFamily: 'monospace', fontWeight: 800, color: '#0f172a', fontSize: '0.88rem' }}>
+                        {kycRecord.maskedAadhaar || maskedAadhaar || 'XXXX XXXX XXXX'}
+                      </span>
+                    </div>
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
+                      <span style={{ color: '#64748b', display: 'block', marginBottom: '2px' }}>Authorized Citizen Email</span>
+                      <span style={{ fontWeight: 700, color: '#0f172a' }}>
+                        {kycRecord.verifiedEmail || maskedEmail}
+                      </span>
+                    </div>
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
+                      <span style={{ color: '#64748b', display: 'block', marginBottom: '2px' }}>Landowner / Citizen</span>
+                      <span style={{ fontWeight: 700, color: '#0f172a' }}>
+                        {kycRecord.citizenName || citizenName || 'Verified Citizen'}
+                      </span>
+                    </div>
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
+                      <span style={{ color: '#64748b', display: 'block', marginBottom: '2px' }}>e-KYC Reference ID</span>
+                      <span style={{ fontFamily: 'monospace', fontWeight: 800, color: '#0b2545' }}>
+                        {kycRecord.referenceId || 'N/A'}
+                      </span>
+                    </div>
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
+                      <span style={{ color: '#64748b', display: 'block', marginBottom: '2px' }}>Transaction ID</span>
+                      <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#1e293b' }}>
+                        {kycRecord.transactionId || 'N/A'}
+                      </span>
+                    </div>
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
+                      <span style={{ color: '#64748b', display: 'block', marginBottom: '2px' }}>Verified Timestamp</span>
+                      <span style={{ fontFamily: 'monospace', color: '#1e293b' }}>
+                        {kycRecord.verifiedAt
+                          ? new Date(kycRecord.verifiedAt).toLocaleString()
+                          : new Date().toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', fontSize: '0.78rem', color: '#14532d' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
+                      <UserCheck className="w-4 h-4" style={{ color: '#15803d' }} />
+                      Ready to lock with Final VRO Consent in Step 8.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleResetKyc}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        color: '#475569',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      Re-verify / Change Citizen
+                    </button>
                   </div>
                 </div>
               )}
@@ -664,16 +905,40 @@ export const KYCStep: React.FC<KYCStepProps> = ({
           </div>
 
           {/* Security Note */}
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded text-xs text-slate-700 flex items-start gap-2.5">
-            <Lock className="w-4 h-4 text-[#0b2545] shrink-0 mt-0.5" />
-            <p className="text-[11px] leading-relaxed">
-              <strong className="text-slate-900">Privacy &amp; Security Governance:</strong> Full 12-digit Aadhaar numbers are never stored in Firestore or audit logs. Only the masked Aadhaar (<code className="font-mono">XXXX XXXX 1234</code>), masked email, and cryptographic e-KYC reference ID are persisted.
+          <div
+            style={{
+              padding: '12px 14px',
+              backgroundColor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '6px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '10px',
+              fontSize: '0.74rem',
+              color: '#475569',
+              lineHeight: 1.5,
+            }}
+          >
+            <Lock className="w-4 h-4" style={{ color: '#0b2545', flexShrink: 0, marginTop: '2px' }} />
+            <p style={{ margin: 0 }}>
+              <strong style={{ color: '#0f172a' }}>Privacy &amp; Security Governance:</strong> Full 12-digit Aadhaar numbers are never stored in Firestore or audit logs. Only the masked Aadhaar (<code style={{ fontFamily: 'monospace' }}>XXXX XXXX 1234</code>), masked email, and cryptographic e-KYC reference ID are persisted.
             </p>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div className="mt-8 pt-4 border-t flex items-center justify-between">
+        <div
+          style={{
+            marginTop: '24px',
+            paddingTop: '16px',
+            borderTop: '1px solid #e2e8f0',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
           <button type="button" onClick={onBack} className="gov-btn-secondary">
             ← Back to Field Verification
           </button>
@@ -685,7 +950,11 @@ export const KYCStep: React.FC<KYCStepProps> = ({
               onKYCCompleted(kycRecord);
               onProceed?.();
             }}
-            className="gov-btn-navy-gold disabled:opacity-50 disabled:cursor-not-allowed"
+            className="gov-btn-navy-gold"
+            style={{
+              opacity: kycRecord.status !== 'VERIFIED' ? 0.5 : 1,
+              cursor: kycRecord.status !== 'VERIFIED' ? 'not-allowed' : 'pointer',
+            }}
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Proceed to Final Summary &amp; Consent</span>

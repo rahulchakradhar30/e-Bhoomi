@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DefaultOCRProvider } from '@/lib/digitization/ocrProvider';
 import { cloudinaryStorage } from '@/lib/storage/cloudinaryService';
+import { enforceIpRateLimit } from '@/lib/security/rateLimiter';
 
 export async function POST(req: NextRequest) {
+  const limited = enforceIpRateLimit(req, 'digitization:ocr', {
+    maxRequests: 30,
+    windowMs: 5 * 60_000,
+  });
+  if (limited) return limited;
+
   try {
     const body = await req.json();
     const { sourceFile, fileBase64 } = body;
