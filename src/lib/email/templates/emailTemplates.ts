@@ -279,3 +279,83 @@ export function adminOtpTemplate(data: AdminOtpData): { subject: string; html: s
 </html>`;
   return { subject, html };
 }
+
+export interface AadhaarKycOtpData {
+  recipientName: string;
+  maskedAadhaar: string;
+  otp: string;
+  expiresMinutes: number;
+  caseId?: string;
+  surveyNumber?: string;
+}
+
+/** HTML email for Citizen Aadhaar e-KYC Authorization OTP */
+export function aadhaarKycOtpTemplate(data: AadhaarKycOtpData): { subject: string; html: string } {
+  const subject = `e-Bhoomi — Aadhaar e-KYC Authorization OTP (${data.maskedAadhaar})`;
+  const otpFormatted = data.otp.slice(0, 3) + ' ' + data.otp.slice(3);
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>e-Bhoomi Aadhaar e-KYC OTP</title></head>
+<body style="margin:0;padding:32px 16px;background:#f0f9ff;font-family:'Segoe UI',Arial,sans-serif;">
+  <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;border:1px solid #e2e8f0;max-width:600px;margin:0 auto;overflow:hidden;">
+    <tr>
+      <td style="background:linear-gradient(135deg,#0b2545 0%,#134e4a 100%);padding:28px 32px;">
+        <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:700;">e-Bhoomi · Aadhaar e-KYC Authorization</h1>
+        <p style="margin:6px 0 0;color:#fde68a;font-size:13px;">Citizen Identity Verification &amp; Land Record Consent</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:32px;">
+        <p style="margin:0 0 16px;color:#1e293b;font-size:15px;">Dear <strong>${data.recipientName || 'Citizen / Landowner'}</strong>,</p>
+        <p style="margin:0 0 20px;color:#475569;font-size:14px;line-height:1.6;">
+          A Village Revenue Officer (VRO) has initiated an <strong>Aadhaar e-KYC verification</strong> for your land record digitization request on <strong>e-Bhoomi</strong>.
+        </p>
+
+        <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:20px;">
+          <tr>
+            <td style="padding:14px 18px;font-size:13px;color:#334155;">
+              <div><strong>Aadhaar Number:</strong> <span style="font-family:monospace;">${data.maskedAadhaar}</span></div>
+              ${data.caseId ? `<div style="margin-top:4px;"><strong>Digitization Case ID:</strong> <span style="font-family:monospace;">${data.caseId}</span></div>` : ''}
+              ${data.surveyNumber ? `<div style="margin-top:4px;"><strong>Survey Number:</strong> <span style="font-family:monospace;">${data.surveyNumber}</span></div>` : ''}
+            </td>
+          </tr>
+        </table>
+
+        <!-- OTP Display -->
+        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+          <tr>
+            <td align="center" style="background:#f0fdf4;border:2px dashed #15803d;border-radius:12px;padding:28px;">
+              <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#166534;text-transform:uppercase;letter-spacing:2px;">Aadhaar Authorization OTP</p>
+              <p style="margin:0;font-size:40px;font-weight:800;color:#0b2545;letter-spacing:10px;font-family:monospace;">${otpFormatted}</p>
+              <p style="margin:12px 0 0;font-size:12px;color:#64748b;">Valid for ${data.expiresMinutes} minutes only</p>
+            </td>
+          </tr>
+        </table>
+
+        <table width="100%" cellpadding="0" cellspacing="0" style="background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #d97706;border-radius:6px;margin-bottom:20px;">
+          <tr>
+            <td style="padding:14px 16px;">
+              <p style="margin:0;color:#92400e;font-size:13px;font-weight:700;">Consent Notice</p>
+              <p style="margin:6px 0 0;color:#78350f;font-size:13px;line-height:1.5;">
+                Share this OTP with the authorized Village Revenue Officer (VRO) <strong>only if you consent</strong> to authenticating your Aadhaar identity for this land record digitization.
+              </p>
+            </td>
+          </tr>
+        </table>
+
+        <p style="margin:0;color:#64748b;font-size:12px;line-height:1.6;">
+          This OTP expires automatically and cannot be reused.<br>
+          If you did not request this verification, please do not share this code.
+        </p>
+      </td>
+    </tr>
+    <tr>
+      <td style="background:#f8fafc;padding:16px 32px;border-top:1px solid #e2e8f0;">
+        <p style="margin:0;color:#94a3b8;font-size:11px;">e-Bhoomi · Revenue Department · Government of Andhra Pradesh</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+  return { subject, html };
+}

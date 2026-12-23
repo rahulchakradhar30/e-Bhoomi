@@ -14,7 +14,14 @@ interface FinalReviewStepProps {
   corrections: FieldCorrectionAudit[];
   checklist: VerificationChecklistState;
   fieldVerification: FieldVerificationRecord;
-  kycRecord: { status: string; providerName: string; message: string };
+  kycRecord: {
+    status: string;
+    providerName: string;
+    message: string;
+    referenceId?: string;
+    maskedAadhaar?: string;
+    verifiedEmail?: string;
+  };
   initialFinalConsent?: FinalConsentRecord;
   onFinalSubmitted: (finalConsent: FinalConsentRecord) => void;
   onValidityChange?: (isValid: boolean) => void;
@@ -215,9 +222,19 @@ export const FinalReviewStep: React.FC<FinalReviewStepProps> = ({
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: '#64748b' }}>KYC Gateway Status:</span>
-                  <span style={{ fontWeight: 800, color: '#92400e', background: '#fef3c7', padding: '2px 8px', borderRadius: '4px', fontSize: '0.7rem' }}>
-                    {kycRecord?.status || 'UNAVAILABLE'}
+                  <span style={{ color: '#64748b' }}>Aadhaar e-KYC Status:</span>
+                  <span
+                    style={{
+                      fontWeight: 800,
+                      color: kycRecord?.status === 'VERIFIED' ? '#166534' : '#92400e',
+                      background: kycRecord?.status === 'VERIFIED' ? '#dcfce7' : '#fef3c7',
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      fontSize: '0.7rem',
+                    }}
+                  >
+                    {kycRecord?.status || 'PENDING'}
+                    {kycRecord?.maskedAadhaar ? ` (${kycRecord.maskedAadhaar})` : ''}
                   </span>
                 </div>
               </div>

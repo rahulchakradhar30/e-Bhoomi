@@ -8,7 +8,7 @@ import { UploadStep } from '../digitization/steps/UploadStep';
 import { ProcessingStep } from '../digitization/steps/ProcessingStep';
 import { ExtractionReviewStep } from '../digitization/steps/ExtractionReviewStep';
 import { FieldVerificationStep } from '../digitization/steps/FieldVerificationStep';
-import { KYCStep } from '../digitization/steps/KYCStep';
+import { KYCStep, KYCStepRecord } from '../digitization/steps/KYCStep';
 import { FinalReviewStep } from '../digitization/steps/FinalReviewStep';
 import { DigitizationComplete } from '../digitization/steps/DigitizationComplete';
 
@@ -51,10 +51,10 @@ export const DocumentDigitization: React.FC = () => {
   const [corrections, setCorrections] = useState<FieldCorrectionAudit[]>([]);
   const [checklist, setChecklist] = useState<VerificationChecklistState>({});
   const [fieldVerification, setFieldVerification] = useState<FieldVerificationRecord | undefined>();
-  const [kycRecord, setKycRecord] = useState<{ status: any; providerName: string; message: string }>({
-    status: 'UNAVAILABLE',
-    providerName: 'State e-Gov Security KYC Gateway',
-    message: 'KYC service gateway active. Official UIDAI service link pending authorization.',
+  const [kycRecord, setKycRecord] = useState<KYCStepRecord>({
+    status: 'PENDING',
+    providerName: 'UIDAI Aadhaar e-KYC (Email OTP Authorized)',
+    message: 'Awaiting citizen Aadhaar number and Email OTP authorization.',
   });
   const [finalConsent, setFinalConsent] = useState<FinalConsentRecord | undefined>();
   const [completedCaseDoc, setCompletedCaseDoc] = useState<DigitizationCaseDocument | undefined>();
@@ -573,11 +573,16 @@ export const DocumentDigitization: React.FC = () => {
       {/* Step 7: KYC Status Check */}
       {currentStepIndex === 7 && (
         <KYCStep
+          caseId={caseId}
+          defaultCitizenName={structuredData?.ownerName?.value || ''}
+          surveyNumber={structuredData?.surveyNumber?.value || ''}
           initialStatus={kycRecord}
           onKYCCompleted={(kycRec) => {
             setKycRecord(kycRec);
-            setIsCurrentStepValid(true);
+            setIsCurrentStepValid(kycRec.status === 'VERIFIED');
           }}
+          onValidityChange={(valid) => setIsCurrentStepValid(valid)}
+          onProceed={handleProceedNext}
           onBack={() => setCurrentStepIndex(6)}
         />
       )}

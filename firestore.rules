@@ -65,9 +65,13 @@ service cloud.firestore {
     }
 
     // ============================================================
-    // OTP SESSIONS (admin login 2FA) — admin SDK only via backend
+    // OTP SESSIONS (admin login 2FA & KYC OTP) — admin SDK only via backend
     // ============================================================
     match /adminOtpSessions/{sessionId} {
+      allow read, write: if false; // server-side (Admin SDK) only
+    }
+
+    match /kycOtpSessions/{sessionId} {
       allow read, write: if false; // server-side (Admin SDK) only
     }
 

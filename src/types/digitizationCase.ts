@@ -133,6 +133,12 @@ export interface DigitizationCaseDocument {
     status: KYCStatus;
     providerName: string;
     message: string;
+    referenceId?: string;
+    transactionId?: string;
+    maskedAadhaar?: string;
+    verifiedEmail?: string;
+    citizenName?: string;
+    verifiedAt?: string;
   };
 
   auditTrail?: AuditTimelineEvent[];

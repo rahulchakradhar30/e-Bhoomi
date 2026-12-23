@@ -16,6 +16,7 @@ import {
   officerTransferredTemplate,
   accountSuspendedTemplate,
   adminOtpTemplate,
+  aadhaarKycOtpTemplate,
   OfficerAccountCreatedData,
   OfficerTransferredData,
   AccountSuspendedData,
@@ -227,5 +228,36 @@ export async function sendAdminOtpEmail(
     html,
     'AdminOTP',
     data.initiatedBy || 'SYSTEM'
+  );
+}
+
+/**
+ * Sends a 6-digit Aadhaar e-KYC authorization OTP to the citizen's email address.
+ */
+export async function sendAadhaarKycOtpEmail(data: {
+  recipientEmail: string;
+  recipientName: string;
+  maskedAadhaar: string;
+  otp: string;
+  expiresMinutes: number;
+  caseId?: string;
+  surveyNumber?: string;
+  initiatedBy?: string;
+}): Promise<EmailDeliveryResult> {
+  const { subject, html } = aadhaarKycOtpTemplate({
+    recipientName: data.recipientName,
+    maskedAadhaar: data.maskedAadhaar,
+    otp: data.otp,
+    expiresMinutes: data.expiresMinutes,
+    caseId: data.caseId,
+    surveyNumber: data.surveyNumber,
+  });
+
+  return dispatchEmail(
+    data.recipientEmail,
+    subject,
+    html,
+    'AadhaarKycOTP',
+    data.initiatedBy || 'VRO_KYC'
   );
 }
